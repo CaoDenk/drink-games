@@ -1,6 +1,6 @@
 {
   "appId": "com.caodenk.drinkgames",
-  "appName": "曹寨专用酒局摇一摇",
+  "appName": "喝酒游戏",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

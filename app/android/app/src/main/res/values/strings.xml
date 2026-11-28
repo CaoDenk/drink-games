@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">曹寨专用酒局摇一摇</string>
-    <string name="title_activity_main">曹寨专用酒局摇一摇</string>
-    <string name="package_name">com.drink.shake</string>
-    <string name="custom_url_scheme">com.drink.shake</string>
+    <string name="app_name">喝酒游戏</string>
+    <string name="title_activity_main">喝酒游戏</string>
+    <string name="package_name">com.caodenk.drinkgames</string>
+    <string name="custom_url_scheme">com.caodenk.drinkgames</string>
 </resources>

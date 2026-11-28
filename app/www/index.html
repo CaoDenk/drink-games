@@ -298,6 +298,19 @@
   /* ---------- 多玩法 ---------- */
   .seg.game-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
   .seg.game-grid button{flex:none;padding:10px 4px;font-size:14px;}
+  .game-list{display:flex;flex-direction:column;gap:8px;}
+  .game-row{
+    display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border-radius:14px;
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);
+    color:#fff;font-size:15px;font-weight:800;cursor:pointer;text-align:left;
+  }
+  .game-row .game-icon{font-size:22px;width:28px;text-align:center;flex:0 0 28px;}
+  .game-row .arrow{margin-left:auto;color:var(--muted);font-weight:400;}
+  .game-row.active{
+    background:linear-gradient(135deg,rgba(255,211,106,.25),rgba(255,159,67,.12));
+    border-color:rgba(255,211,106,.6);color:var(--gold);
+  }
+  .game-row:disabled{opacity:.5;}
   .game-tip{font-size:12px;color:var(--muted);margin-top:8px;text-align:center;min-height:18px;line-height:1.5;}
   .switch-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
   .switch-grid button{
@@ -586,13 +599,13 @@
     <div class="player-list" id="playerList"></div>
 
     <div class="field-label">内置游戏（服务器判输赢）</div>
-    <div class="seg game-grid game-type-grid" id="gameTypeSeg">
-      <button data-type="niuniu">斗牛</button>
-      <button data-type="tenhalf">10点半</button>
-      <button data-type="blackjack">21点</button>
-      <button data-type="zhajinhua">炸金花</button>
-      <button data-type="sangong">三公</button>
-      <button data-type="suoha">梭哈</button>
+    <div class="game-list game-type-list" id="gameTypeSeg">
+      <button class="game-row" data-type="niuniu"><span class="game-icon">🐂</span>斗牛<span class="arrow">›</span></button>
+      <button class="game-row" data-type="tenhalf"><span class="game-icon">🕙</span>10点半<span class="arrow">›</span></button>
+      <button class="game-row" data-type="blackjack"><span class="game-icon">🃏</span>21点<span class="arrow">›</span></button>
+      <button class="game-row" data-type="zhajinhua"><span class="game-icon">💥</span>炸金花<span class="arrow">›</span></button>
+      <button class="game-row" data-type="sangong"><span class="game-icon">👑</span>三公<span class="arrow">›</span></button>
+      <button class="game-row" data-type="suoha"><span class="game-icon">♠️</span>梭哈<span class="arrow">›</span></button>
     </div>
     <div id="loserCountSection">
       <div class="field-label">输家数量（喝酒人数）</div>
@@ -600,9 +613,9 @@
     </div>
 
     <div class="field-label">自由扑克 / 自由骰子（程序不判输赢）</div>
-    <div class="seg game-grid game-type-grid" id="customGameSeg">
-      <button data-type="poker" class="active">自由扑克</button>
-      <button data-type="dice">自由骰子</button>
+    <div class="game-list game-type-list" id="customGameSeg">
+      <button class="game-row active" data-type="poker"><span class="game-icon">🃏</span>自由扑克<span class="arrow">›</span></button>
+      <button class="game-row" data-type="dice"><span class="game-icon">🎲</span>自由骰子<span class="arrow">›</span></button>
     </div>
     <div class="chips" id="countChips"></div>
     <div class="input-row" id="customCountRow" style="display:none;margin-top:10px;">
@@ -625,9 +638,9 @@
     </div>
     <div class="modal-body">
       <div class="field-label">内置游戏（服务器判输赢）</div>
-      <div class="switch-grid" id="switchBuiltinGrid"></div>
+      <div class="game-list" id="switchBuiltinGrid"></div>
       <div class="field-label" style="margin-top:16px;">自由扑克 / 自由骰子（程序不判输赢）</div>
-      <div class="switch-grid" id="switchCustomGrid"></div>
+      <div class="game-list" id="switchCustomGrid"></div>
       <div class="game-tip">切换后下一局生效，房主专用</div>
     </div>
   </div>
@@ -650,14 +663,14 @@
   var STORE_KEY = 'drink_shake_counts_v1';
   var KEYS = ['total','poker5','poker3','poker2','poker1','dice1','dice2','dice3','dice4','dice5','dice6','niuniu','tenhalf','blackjack'];
   var GAME_META = {
-    niuniu: { name:'斗牛', count:5, unit:'张', tip:'每人5张，自动比牛；牌型最大赢，最小喝酒' },
-    tenhalf: { name:'10点半', count:1, unit:'张', tip:'JQK算半点，A算1点；超过10点半爆点，可要牌/停牌' },
-    blackjack: { name:'21点', count:2, unit:'张', tip:'A算1或11；超过21点爆点，可要牌/停牌' },
-    zhajinhua: { name:'炸金花', count:3, unit:'张', tip:'3张比牌：豹子>同花顺>金花>顺子>对子>单张' },
-    sangong: { name:'三公', count:3, unit:'张', tip:'JQK/10算0点，比公数；三公最大，小的喝酒' },
-    suoha: { name:'梭哈', count:5, unit:'张', tip:'5张比牌：同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌' },
-    poker: { name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
-    dice: { name:'自由骰子', count:3, unit:'颗', tip:'自定义颗数（1-20），可亮骰，程序不判输赢' }
+    niuniu: { icon:'🐂',  name:'斗牛', count:5, unit:'张', tip:'每人5张，自动比牛；牌型最大赢，最小喝酒' },
+    tenhalf: { icon:'🕙',  name:'10点半', count:1, unit:'张', tip:'JQK算半点，A算1点；超过10点半爆点，可要牌/停牌' },
+    blackjack: { icon:'🃏',  name:'21点', count:2, unit:'张', tip:'A算1或11；超过21点爆点，可要牌/停牌' },
+    zhajinhua: { icon:'💥',  name:'炸金花', count:3, unit:'张', tip:'3张比牌：豹子>同花顺>金花>顺子>对子>单张' },
+    sangong: { icon:'👑',  name:'三公', count:3, unit:'张', tip:'JQK/10算0点，比公数；三公最大，小的喝酒' },
+    suoha: { icon:'♠️',  name:'梭哈', count:5, unit:'张', tip:'5张比牌：同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌' },
+    poker: { icon:'🃏',  name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
+    dice: { icon:'🎲',  name:'自由骰子', count:3, unit:'颗', tip:'自定义颗数（1-20），可亮骰，程序不判输赢' }
   };
   var counts = loadCounts();
   var currentPoker = 5;
@@ -1868,7 +1881,8 @@
     var appendType = function(grid, type){
       var meta = GAME_META[type];
       var b = document.createElement('button');
-      b.textContent = meta.name;
+      b.className = 'game-row';
+      b.innerHTML = '<span class="game-icon">' + (meta.icon || '') + '</span>' + meta.name + '<span class="arrow">›</span>';
       if(NET.room.game && NET.room.game.type === type) b.classList.add('active');
       b.onclick = function(){
         sendGame(type, meta.count);
@@ -2039,7 +2053,7 @@
     });
 
     var isHost = !!(room.you && room.you.isHost);
-    var segBtns = document.querySelectorAll('.game-type-grid button');
+    var segBtns = document.querySelectorAll('.game-type-list button');
     for(var i=0;i<segBtns.length;i++){
       var b = segBtns[i];
       b.classList.toggle('active', b.getAttribute('data-type') === room.game.type);
@@ -2376,7 +2390,7 @@
     var roomStart = document.getElementById('roomStartBtn');
     if(roomStart) roomStart.addEventListener('click', startRoomRound);
 
-    var segBtns = document.querySelectorAll('.game-type-grid button');
+    var segBtns = document.querySelectorAll('.game-type-list button');
     if(segBtns.length){
       for(var s=0;s<segBtns.length;s++){
         segBtns[s].addEventListener('click', function(){
