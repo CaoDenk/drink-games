@@ -676,8 +676,8 @@
     <div class="field-label">内置游戏（服务器判输赢）</div>
     <div class="game-list game-type-list" id="gameTypeSeg">
       <button class="game-row" data-type="niuniu"><span class="game-icon">🐂</span>斗牛<span class="arrow">›</span></button>
-      <button class="game-row" data-type="tenhalf"><span class="game-icon">🕙</span>10点半<span class="arrow">›</span></button>
-      <button class="game-row" data-type="blackjack"><span class="game-icon">🃏</span>21点<span class="arrow">›</span></button>
+      <button class="game-row" data-type="tenhalf"><span class="game-icon">🔟</span>10点半<span class="arrow">›</span></button>
+      <button class="game-row" data-type="blackjack"><span class="game-icon">🂡</span>21点<span class="arrow">›</span></button>
       <button class="game-row" data-type="zhajinhua"><span class="game-icon">💥</span>炸金花<span class="arrow">›</span></button>
       <button class="game-row" data-type="sangong"><span class="game-icon">👑</span>三公<span class="arrow">›</span></button>
       <button class="game-row" data-type="suoha"><span class="game-icon">♠️</span>梭哈<span class="arrow">›</span></button>
@@ -685,7 +685,7 @@
     </div>
     <div class="field-label">自由扑克 / 自由骰子（程序不判输赢）</div>
     <div class="game-list game-type-list" id="customGameSeg">
-      <button class="game-row active" data-type="poker"><span class="game-icon">🃏</span>自由扑克<span class="arrow">›</span></button>
+      <button class="game-row active" data-type="poker"><span class="game-icon">🂠</span>自由扑克<span class="arrow">›</span></button>
       <button class="game-row" data-type="dice"><span class="game-icon">🎲</span>自由骰子<span class="arrow">›</span></button>
     </div>
     <div class="chips" id="countChips"></div>
@@ -809,20 +809,20 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 37;
+  var APP_VERSION_CODE = 38;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
   var KEYS = ['total','poker5','poker3','poker2','poker1','dice1','dice2','dice3','dice4','dice5','dice6','niuniu','tenhalf','blackjack'];
   var GAME_META = {
     niuniu: { icon:'🐂',  name:'斗牛', count:5, unit:'张', tip:'每人5张，自动比牛；牌型最大赢，最小喝酒' },
-    tenhalf: { icon:'🕙',  name:'10点半', count:1, unit:'张', tip:'JQK算半点，A算1点；超过10点半爆点，可要牌/停牌' },
-    blackjack: { icon:'🃏',  name:'21点', count:2, unit:'张', tip:'A算1或11；超过21点爆点，可要牌/停牌' },
+    tenhalf: { icon:'🔟',  name:'10点半', count:1, unit:'张', tip:'JQK算半点，A算1点；超过10点半爆点，可要牌/停牌' },
+    blackjack: { icon:'🂡',  name:'21点', count:2, unit:'张', tip:'A算1或11；超过21点爆点，可要牌/停牌' },
     zhajinhua: { icon:'💥',  name:'炸金花', count:3, unit:'张', tip:'3张比牌：豹子>同花顺>金花>顺子>对子>单张' },
     sangong: { icon:'👑',  name:'三公', count:3, unit:'张', tip:'JQK/10算0点，比公数；三公最大，小的喝酒' },
     suoha: { icon:'♠️',  name:'梭哈', count:5, unit:'张', tip:'5张比牌：同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌' },
     paodekuai: { icon:'🏃', name:'跑得快', count:17, unit:'张', tip:'轮流出牌，可不出；先出完牌的赢，剩牌多的喝酒' },
-    poker: { icon:'🃏',  name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
+    poker: { icon:'🂠',  name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
     dice: { icon:'🎲',  name:'自由骰子', count:3, unit:'颗', tip:'自定义颗数（1-20），可亮骰，程序不判输赢' }
   };
   var counts = loadCounts();
