@@ -173,6 +173,28 @@ app.get('/api/rooms/:code', { preHandler: [app.authenticate] }, async (req) => {
 });
 
 app.post(
+  '/api/rooms/:code/play',
+  { preHandler: [app.authenticate], config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+  async (req) => {
+    const code = String(req.params.code || '');
+    if (!CODE_RE.test(code)) throw httpError(400, '房间号是 6 位数字');
+    const round = rooms.play(code, req.currentUser.id, req.body && req.body.indices);
+    return { round };
+  }
+);
+
+app.post(
+  '/api/rooms/:code/pass',
+  { preHandler: [app.authenticate] },
+  async (req) => {
+    const code = String(req.params.code || '');
+    if (!CODE_RE.test(code)) throw httpError(400, '房间号是 6 位数字');
+    const round = rooms.pass(code, req.currentUser.id);
+    return { round };
+  }
+);
+
+app.post(
   '/api/rooms/:code/hit',
   { preHandler: [app.authenticate], config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
   async (req) => {
@@ -369,6 +391,16 @@ app.get('/ws', { websocket: true }, (socket) => {
         case 'draw': {
           if (!roomCode) throw httpError(400, '还没有进入房间');
           rooms.draw(roomCode, user.id);
+          break;
+        }
+        case 'play': {
+          if (!roomCode) throw httpError(400, '还没有进入房间');
+          rooms.play(roomCode, user.id, msg.indices);
+          break;
+        }
+        case 'pass': {
+          if (!roomCode) throw httpError(400, '还没有进入房间');
+          rooms.pass(roomCode, user.id);
           break;
         }
         case 'hit': {

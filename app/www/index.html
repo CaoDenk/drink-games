@@ -191,6 +191,10 @@
     transition:transform .58s cubic-bezier(.2,.85,.3,1);
   }
   .poker-card.flipped .card-inner{transform:rotateY(0);}
+  .poker-card.selectable{cursor:pointer;}
+  .poker-card.selected{transform:translateY(-12px);outline:2px solid var(--gold);box-shadow:0 8px 20px rgba(255,211,106,.5);}
+  .pdk-trick{display:none;text-align:center;font-size:13px;color:var(--muted);margin-top:10px;}
+  .pdk-trick b{color:var(--gold);}
   .card-face{
     position:absolute;inset:0;border-radius:10px;
     backface-visibility:hidden;-webkit-backface-visibility:hidden;
@@ -555,6 +559,7 @@
       <div class="stage-hint-top" id="pokerStageHint">点击下方按钮随机发牌</div>
       <div class="cards-row" id="cardsRow" data-n="5"></div>
       <div class="hand-total" id="pokerTotal"></div>
+      <div class="pdk-trick" id="pdkTrick"></div>
     </div>
     <div class="round-results" id="pokerResults"></div>
     <button class="history-link" id="pokerHistoryBtn">查看历史记录</button>
@@ -562,8 +567,10 @@
     <div class="card-action-row">
       <button class="start-btn" id="pokerStartBtn">发 牌</button>
       <button class="start-btn ghost" id="pokerStandBtn" style="display:none;">停 牌</button>
+      <button class="start-btn ghost" id="pdkPassBtn" style="display:none;">不 出</button>
     </div>
     <button class="reveal-btn" id="pokerRevealBtn" style="display:none;">亮 牌 给 所 有 人 看</button>
+    <button class="start-btn" id="pdkPlayBtn" style="display:none;">出 牌</button>
     <div class="foot-hint" id="pokerFootHint">每次发牌均从 52 张牌中随机抽取，不重复</div>
   </section>
 
@@ -652,6 +659,7 @@
       <button class="game-row" data-type="zhajinhua"><span class="game-icon">💥</span>炸金花<span class="arrow">›</span></button>
       <button class="game-row" data-type="sangong"><span class="game-icon">👑</span>三公<span class="arrow">›</span></button>
       <button class="game-row" data-type="suoha"><span class="game-icon">♠️</span>梭哈<span class="arrow">›</span></button>
+      <button class="game-row" data-type="paodekuai"><span class="game-icon">🏃</span>跑得快<span class="arrow">›</span></button>
     </div>
     <div id="loserCountSection">
       <div class="field-label">输家数量（喝酒人数）</div>
@@ -723,7 +731,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 28;
+  var APP_VERSION_CODE = 29;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -735,6 +743,7 @@
     zhajinhua: { icon:'💥',  name:'炸金花', count:3, unit:'张', tip:'3张比牌：豹子>同花顺>金花>顺子>对子>单张' },
     sangong: { icon:'👑',  name:'三公', count:3, unit:'张', tip:'JQK/10算0点，比公数；三公最大，小的喝酒' },
     suoha: { icon:'♠️',  name:'梭哈', count:5, unit:'张', tip:'5张比牌：同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌' },
+    paodekuai: { icon:'🏃', name:'跑得快', count:17, unit:'张', tip:'轮流出牌，可不出；先出完牌的赢，剩牌多的喝酒' },
     poker: { icon:'🃏',  name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
     dice: { icon:'🎲',  name:'自由骰子', count:3, unit:'颗', tip:'自定义颗数（1-20），可亮骰，程序不判输赢' }
   };
@@ -752,7 +761,7 @@
   var busy = false;
 
   function isJudgedGame(game){
-    return ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha'].indexOf(game) >= 0;
+    return ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha','paodekuai'].indexOf(game) >= 0;
   }
 
   function roundAllRevealed(round){
@@ -826,6 +835,7 @@
     if(game === 'zhajinhua') return '豹子>同花顺>金花>顺子>对子>单张；最大赢，最小喝酒';
     if(game === 'sangong') return '三公最大；公数大的赢，小的喝酒';
     if(game === 'suoha') return '同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌；最大赢，最小喝酒';
+    if(game === 'paodekuai') return '先出完牌的赢；没出完的按剩余张数喝酒';
     if(game === 'dice') return '自定义骰子数量，程序不判输赢';
     if(game === 'poker') return '自定义扑克张数，程序不判输赢';
     return '程序不判输赢';
@@ -966,11 +976,11 @@
     return deck.slice(0,n);
   }
 
-  function renderPoker(cards){
+  function renderPoker(cards, selectable){
     var row = document.getElementById('cardsRow');
     row.setAttribute('data-n', String(cards.length));
-    row.innerHTML = cards.map(function(c){
-      return '<div class="poker-card">' +
+    row.innerHTML = cards.map(function(c, idx){
+      return '<div class="poker-card' + (selectable ? ' selectable' : '') + '" data-index="' + idx + '">' +
         '<div class="card-inner">' +
           '<div class="card-face card-front ' + c.color + '">' +
             '<div class="corner"><span>' + c.rank + '</span><span>' + c.suit + '</span></div>' +
@@ -1730,6 +1740,10 @@
 
   function roomGameAction(type){
     if(!NET.room) return;
+    if(type === 'paodekuai'){
+      toast('选好牌点「出牌」，或点「不出」');
+      return;
+    }
     if(NET.room.you && NET.room.you.waitingNextRound){
       toast('你是本局中途加入，请等下一局');
       return;
@@ -1774,6 +1788,23 @@
     toast('等待房主开始下一局');
   }
 
+  function pdkPlayAction(){
+    if(!NET.room || !NET.room.round) return;
+    var cards = document.querySelectorAll('#cardsRow .poker-card.selected');
+    var indices = [];
+    for(var i=0;i<cards.length;i++){
+      var idx = parseInt(cards[i].getAttribute('data-index'),10);
+      if(!isNaN(idx)) indices.push(idx);
+    }
+    if(indices.length === 0){ toast('请先选牌'); return; }
+    sendWS({ type:'play', indices:indices });
+  }
+
+  function pdkPassAction(){
+    if(!NET.room) return;
+    sendWS({ type:'pass' });
+  }
+
   function standAction(){
     if(!NET.room){
       if(isPractice && localHand && !localHand.standing && !localHand.bust &&
@@ -1804,7 +1835,10 @@
 
   function updateRoomGameButton(type, round, myHand){
     var isDice = type === 'dice';
+    var isPdk = type === 'paodekuai';
     var btn = document.getElementById(isDice ? 'diceStartBtn' : 'pokerStartBtn');
+    var playBtn = document.getElementById('pdkPlayBtn');
+    var passBtn = document.getElementById('pdkPassBtn');
     var standBtn = document.getElementById('pokerStandBtn');
     var revealBtn = isDice ? document.getElementById('diceRevealBtn') : document.getElementById('pokerRevealBtn');
     var pokerReveal = document.getElementById('pokerRevealBtn');
@@ -1816,6 +1850,24 @@
       (type === 'tenhalf' || type === 'blackjack');
 
     var waiting = !!(NET.room.you && NET.room.you.waitingNextRound);
+    if(isPdk){
+      if(btn) btn.style.display = 'none';
+      if(standBtn) standBtn.style.display = 'none';
+      var myTurn = !!(NET.user && round && round.turnUserId === NET.user.id);
+      var hasCards = !!(myHand && myHand.result && myHand.result.length);
+      var canPlay = !!(myTurn && hasCards && round.status === 'collecting' && !round.waitingFor);
+      if(playBtn){ playBtn.style.display = canPlay ? 'block' : 'none'; }
+      if(passBtn){ passBtn.style.display = (canPlay && round.trick) ? 'block' : 'none'; }
+      if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting) ? 'block' : 'none';
+      if(!NET.room || !round || round.status !== 'collecting'){
+        // keep buttons hidden
+      }
+      return;
+    }else{
+      if(playBtn) playBtn.style.display = 'none';
+      if(passBtn) passBtn.style.display = 'none';
+      if(btn) btn.style.display = 'block';
+    }
     if(standBtn) standBtn.style.display = activeCard ? 'block' : 'none';
     if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting) ? 'block' : 'none';
     if(pokerReveal && isDice) pokerReveal.style.display = 'none';
@@ -1860,6 +1912,14 @@
     }
   }
 
+  function pdkTypeName(trick){
+    var names = {
+      single:'单张', pair:'对子', triple:'三张', bomb:'炸弹', tripleSingle:'三带一',
+      triplePair:'三带二', fourTwo:'四带二', straight:'顺子', doubleStraight:'连对'
+    };
+    return (trick && names[trick.type]) || '牌';
+  }
+
   function applyRound(round){
     if(!round) return;
     var myId = NET.user && NET.user.id;
@@ -1870,7 +1930,30 @@
       }
     }
 
-    if(round.game === 'dice'){
+    if(round.game === 'paodekuai'){
+      currentCardGame = 'paodekuai';
+      document.getElementById('pokerTitle').textContent = '跑得快';
+      document.getElementById('pokerStageHint').textContent = '选牌后点出牌，或点不出';
+      document.getElementById('pokerFootHint').textContent = '牌型：单张/对子/三张/顺子/连对/三带一/三带二/四带二/炸弹；先出完者赢';
+      showPage('poker-game');
+      if(myHand && myHand.result){
+        renderPoker(myHand.result, true);
+        document.getElementById('pokerTotal').innerHTML = '<span>剩 ' + (myHand.cardCount || myHand.result.length) + ' 张</span>';
+      }else{
+        renderPokerBacks(13);
+        document.getElementById('pokerTotal').textContent = '';
+      }
+      document.getElementById('pokerCount').textContent = '第 ' + round.no + ' 局';
+      var trickEl = document.getElementById('pdkTrick');
+      if(round.trick){
+        trickEl.style.display = 'block';
+        trickEl.innerHTML = '当前：<b>' + pdkTypeName(round.trick) + '</b> · ' + (round.trick.cards || []).length + ' 张';
+      }else{
+        trickEl.style.display = 'block';
+        trickEl.textContent = '新一轮，当前玩家先出';
+      }
+      updateRoomGameButton('paodekuai', round, myHand);
+    }else if(round.game === 'dice'){
       currentDice = round.count;
       document.getElementById('diceTitle').textContent = '骰子 · ' + round.count + '颗';
       showPage('dice-game');
@@ -2074,7 +2157,9 @@
 
     var note = document.createElement('div');
     note.className = 'results-note';
-    if(round.status === 'reveal'){
+    if(round.game === 'paodekuai' && round.status === 'collecting'){
+      note.textContent = '选牌出牌，不能出就点不出；先出完的人赢';
+    }else if(round.status === 'reveal'){
       note.textContent = isJudgedGame(round.game) ? '有人还没亮牌，全部亮完才结算' : '全部发完，查看大家的牌';
     }else if(round.status === 'done' && (round.game === 'tenhalf' || round.game === 'blackjack') && !roundAllRevealed(round)){
       note.textContent = '所有人都停牌/爆点了，现在可以亮牌';
@@ -2113,7 +2198,7 @@
     var customGrid = document.getElementById('switchCustomGrid');
     builtinGrid.innerHTML = '';
     customGrid.innerHTML = '';
-    var builtinTypes = ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha'];
+    var builtinTypes = ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha','paodekuai'];
     var customTypes = ['poker','dice'];
     var appendType = function(grid, type){
       var meta = GAME_META[type];
@@ -2160,6 +2245,7 @@
     if(round.game === 'niuniu') return '斗牛';
     if(round.game === 'tenhalf') return '10点半';
     if(round.game === 'blackjack') return '21点';
+    if(round.game === 'paodekuai') return '跑得快';
     return gameName(round.game);
   }
 
@@ -2517,6 +2603,16 @@
     document.getElementById('diceStartBtn').addEventListener('click', startDice);
     var standBtn = document.getElementById('pokerStandBtn');
     if(standBtn) standBtn.addEventListener('click', standAction);
+    var pdkPlayBtn = document.getElementById('pdkPlayBtn');
+    if(pdkPlayBtn) pdkPlayBtn.addEventListener('click', pdkPlayAction);
+    var pdkPassBtn = document.getElementById('pdkPassBtn');
+    if(pdkPassBtn) pdkPassBtn.addEventListener('click', pdkPassAction);
+    var cardsRow = document.getElementById('cardsRow');
+    if(cardsRow) cardsRow.addEventListener('click', function(e){
+      if(!NET.room || !NET.room.round || NET.room.round.game !== 'paodekuai') return;
+      var card = e.target.closest ? e.target.closest('.poker-card') : null;
+      if(card && card.classList.contains('selectable')) card.classList.toggle('selected');
+    });
     var revealBtn = document.getElementById('pokerRevealBtn');
     if(revealBtn) revealBtn.addEventListener('click', revealAction);
     var diceRevealBtn = document.getElementById('diceRevealBtn');
