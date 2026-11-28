@@ -324,6 +324,7 @@ function evaluateHand(hand, game, initial) {
     hand.niuRank = e.rank;
     hand.niuLabel = e.label;
     hand.niuSpecial = e.special;
+    hand.handScore = e.rank * 1000 + e.sum;
     hand.total = e.sum;
     hand.bust = false;
     hand.standing = true;
@@ -331,12 +332,14 @@ function evaluateHand(hand, game, initial) {
     const e = evaluateTenHalf(hand.result);
     hand.total = e.total;
     hand.bust = e.bust;
+    hand.handScore = e.total;
     hand.standing = e.bust || e.maxed;
   } else if (game === 'blackjack') {
     const e = evaluateBlackjack(hand.result);
     hand.total = e.total;
     hand.bust = e.bust;
     hand.natural = !!initial && e.natural;
+    hand.handScore = e.total + (hand.natural ? 1000 : 0);
     hand.standing = e.bust || e.maxed;
   } else if (game === 'zhajinhua') {
     const e = evaluateZhaJinHua(hand.result);
@@ -361,6 +364,7 @@ function evaluateHand(hand, game, initial) {
     hand.bust = false;
   } else if (game === 'paodekuai') {
     hand.cardCount = hand.result.length;
+    hand.handScore = -hand.result.length;
     hand.standing = false;
     hand.bust = false;
     hand.natural = false;
@@ -1223,6 +1227,7 @@ export class RoomManager {
         niuLabel: canSee ? (h.niuLabel || null) : null,
         handRank: canSee ? (h.handRank ?? null) : null,
         handLabel: canSee ? (h.handLabel || null) : null,
+        handScore: canSee ? (h.handScore ?? null) : null,
         cardCount: h.cardCount != null ? h.cardCount : (h.result ? h.result.length : 0),
         at: h.at
       };

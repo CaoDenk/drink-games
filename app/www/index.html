@@ -142,6 +142,9 @@
   }
   .turn-banner.me{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;}
   .result-row.current{background:rgba(255,211,106,.1);border-radius:10px;}
+  .result-name.clickable{cursor:pointer;color:var(--gold);text-decoration:underline dotted;}
+  .hand-cards{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;}
+  .hand-cards .mini-card{font-size:16px;padding:5px 9px;}
   .back-to-game{
     position:fixed;right:16px;bottom:max(86px,calc(env(safe-area-inset-bottom) + 72px));z-index:98;
     padding:11px 18px;border-radius:999px;border:2px solid var(--gold);
@@ -686,6 +689,16 @@
 
 <button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
 
+<div class="modal" id="handModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="handModalTitle">玩家的手牌</h3><button class="modal-close" id="handModalCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="hand-cards" id="handModalCards"></div>
+      <div class="game-tip" id="handModalTip"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="rankingModal">
   <div class="modal-card">
     <div class="modal-head"><h3>上一局结果排序</h3><button class="modal-close" id="rankingCloseBtn">×</button></div>
@@ -755,7 +768,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 34;
+  var APP_VERSION_CODE = 35;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -2081,6 +2094,35 @@
     return null;
   }
 
+  function openHandModal(userId){
+    if(!NET.room || !NET.room.round) return;
+    var round = NET.room.round;
+    var hand = null;
+    (round.hands || []).forEach(function(h){ if(h.userId === userId) hand = h; });
+    if(!hand || !hand.result){
+      toast('该玩家还未亮牌');
+      return;
+    }
+    document.getElementById('handModalTitle').textContent = hand.name + ' 的手牌';
+    var cards = document.getElementById('handModalCards');
+    cards.innerHTML = '';
+    if(round.game === 'dice'){
+      var v = document.createElement('span');
+      v.className = 'mini-card';
+      v.textContent = hand.result.join(' + ') + ' = ' + hand.result.reduce(function(a,b){ return a+b; },0);
+      cards.appendChild(v);
+    }else{
+      appendMiniCards(cards, hand.result);
+    }
+    var tip = document.getElementById('handModalTip');
+    var parts = [];
+    if(hand.totalLabel) parts.push(hand.totalLabel);
+    if(hand.niuLabel) parts.push(hand.niuLabel);
+    if(hand.handLabel) parts.push(hand.handLabel);
+    tip.textContent = parts.join(' · ');
+    document.getElementById('handModal').classList.add('show');
+  }
+
   function renderRoundResults(round){
     var poker = document.getElementById('pokerResults');
     var dice = document.getElementById('diceResults');
@@ -2131,6 +2173,17 @@
       parts = ordered;
     }
 
+    var handMapForSort = {};
+    (round.hands || []).forEach(function(h){ handMapForSort[h.userId] = h; });
+    parts.sort(function(a, b){
+      var ha = handMapForSort[a.id];
+      var hb = handMapForSort[b.id];
+      var sa = (ha && ha.result && ha.handScore != null) ? ha.handScore : -Infinity;
+      var sb = (hb && hb.result && hb.handScore != null) ? hb.handScore : -Infinity;
+      if(sa === sb) return 0;
+      return sb - sa;
+    });
+
     parts.forEach(function(p){
       var hand = handMap[p.id];
       var isLoser = (round.loserIds || []).indexOf(p.id) >= 0;
@@ -2140,7 +2193,8 @@
         (round.status === 'collecting' && round.turnUserId === p.id ? ' current' : '');
 
       var nm = document.createElement('span');
-      nm.className = 'result-name';
+      nm.className = 'result-name' + (hand && hand.result ? ' clickable' : '');
+      if(hand && hand.result) nm.setAttribute('data-hand-user', p.id);
       nm.textContent = p.name + (NET.user && p.id === NET.user.id ? '（我）' : '');
 
       var val = document.createElement('span');
@@ -2784,6 +2838,24 @@
     if(closeGameModalBtn) closeGameModalBtn.addEventListener('click', function(){
       document.getElementById('gameModal').classList.remove('show');
     });
+    var handModal = document.getElementById('handModal');
+    if(handModal){
+      handModal.addEventListener('click', function(e){
+        if(e.target === handModal) handModal.classList.remove('show');
+      });
+    }
+    var handModalCloseBtn = document.getElementById('handModalCloseBtn');
+    if(handModalCloseBtn) handModalCloseBtn.addEventListener('click', function(){
+      document.getElementById('handModal').classList.remove('show');
+    });
+    ['pokerResults','diceResults'].forEach(function(id){
+      var el = document.getElementById(id);
+      if(el) el.addEventListener('click', function(e){
+        var t = e.target.closest ? e.target.closest('[data-hand-user]') : null;
+        if(t) openHandModal(t.getAttribute('data-hand-user'));
+      });
+    });
+
     var rankingModal = document.getElementById('rankingModal');
     if(rankingModal){
       rankingModal.addEventListener('click', function(e){
