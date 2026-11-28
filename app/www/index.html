@@ -445,6 +445,13 @@
   .history-name{flex:0 0 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
   .history-value{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;color:rgba(255,255,255,.78);}
   .history-empty{text-align:center;color:var(--muted);font-size:14px;padding:34px 0;}
+  .history-round.clickable{cursor:pointer;}
+  .history-round.clickable:active{background:rgba(255,211,106,.14);}
+  .share-code{text-align:center;font-size:30px;font-weight:900;letter-spacing:8px;color:var(--gold);margin:12px 0;}
+  .share-qr{display:block;width:220px;height:220px;margin:0 auto;border-radius:14px;background:#fff;}
+  .share-url{text-align:center;font-size:12px;color:var(--muted);word-break:break-all;margin:12px 0;}
+  .help-text{font-size:14px;line-height:1.8;color:rgba(255,255,255,.8);}
+  .help-text p{margin:8px 0;}
 
   #toast{
     position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));
@@ -568,6 +575,7 @@
       <div class="topbar-room" id="pokerRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="pokerCount">第 0 局</div>
       <button class="top-icon" id="pokerHistoryBtn" title="历史记录">📜</button>
+      <button class="top-icon" id="pokerHelpBtn" title="帮助">?</button>
     </div>
     <div class="turn-banner" id="pokerTurnBanner" style="display:none;"></div>
     <div class="stage">
@@ -585,7 +593,6 @@
     </div>
     <button class="reveal-btn" id="pokerRevealBtn" style="display:none;">亮 牌 给 所 有 人 看</button>
     <button class="start-btn" id="pdkPlayBtn" style="display:none;">出 牌</button>
-    <div class="foot-hint" id="pokerFootHint">每次发牌均从 52 张牌中随机抽取，不重复</div>
   </section>
 
   <!-- 骰子游戏 -->
@@ -596,6 +603,7 @@
       <div class="topbar-room" id="diceRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="diceCount">第 0 局</div>
       <button class="top-icon" id="diceHistoryBtn" title="历史记录">📜</button>
+      <button class="top-icon" id="diceHelpBtn" title="帮助">?</button>
     </div>
     <div class="turn-banner" id="diceTurnBanner" style="display:none;"></div>
     <div class="dice-stage">
@@ -607,7 +615,6 @@
     <button class="history-link" id="diceSwitchGameBtn" style="display:none;">切换游戏</button>
     <button class="reveal-btn" id="diceRevealBtn" style="display:none;">亮 骰 给 所 有 人 看</button>
     <button class="start-btn" id="diceStartBtn">摇 一 摇</button>
-    <div class="foot-hint">每人摇一次比点数，点数小的一方喝酒 🍺</div>
   </section>
 
   <!-- 联机大厅 -->
@@ -649,6 +656,7 @@
       <h2>房间</h2>
       <div class="count-badge" id="roomCodeBadge">------</div>
       <button class="top-icon" id="historyBtn" title="历史记录">📜</button>
+      <button class="top-icon" id="shareRoomBtn" title="分享房间">📤</button>
     </div>
 
     <div class="room-code-card">
@@ -694,6 +702,33 @@
 </div>
 
 <button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
+
+<div class="modal" id="shareModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>分享房间</h3><button class="modal-close" id="shareModalCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="share-code" id="shareCode">------</div>
+      <img class="share-qr" id="shareQr" alt="房间二维码">
+      <div class="share-url" id="shareUrl"></div>
+      <button class="start-btn" id="shareCopyBtn">复 制 分 享 链 接</button>
+      <button class="history-link" id="shareNativeBtn">系统分享</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyDetailModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="historyDetailTitle">对局详情</h3><button class="modal-close" id="historyDetailCloseBtn">×</button></div>
+    <div class="modal-body" id="historyDetailBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="helpModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="helpTitle">玩法帮助</h3><button class="modal-close" id="helpCloseBtn">×</button></div>
+    <div class="modal-body"><div class="help-text" id="helpBody"></div></div>
+  </div>
+</div>
 
 <div class="modal" id="handModal">
   <div class="modal-card">
@@ -774,7 +809,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 36;
+  var APP_VERSION_CODE = 37;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -912,6 +947,11 @@
   }
 
   // ---------- 页面切换 ----------
+  function setFootHint(id, text){
+    var el = document.getElementById(id);
+    if(el) el.textContent = text;
+  }
+
   function syncGameRoomBar(){
     ['poker','dice'].forEach(function(k){
       var code = document.getElementById(k + 'RoomCode');
@@ -1250,7 +1290,7 @@
     document.getElementById('pokerTitle').textContent = gameName(practiceGame);
     document.getElementById('pokerCount').textContent = '练习';
     document.getElementById('pokerStageHint').textContent = (GAME_META[practiceGame] && GAME_META[practiceGame].tip) || '';
-    document.getElementById('pokerFootHint').textContent = '单人练习：不与真人比输赢，只帮你看牌型/点数';
+    setFootHint('pokerFootHint', '单人练习：不与真人比输赢，只帮你看牌型/点数');
   }
 
   function localHit(){
@@ -1417,7 +1457,7 @@
     document.getElementById('pokerStandBtn').style.display = 'none';
     document.getElementById('pokerRevealBtn').style.display = 'none';
     document.getElementById('pokerStageHint').textContent = '点击下方按钮随机发牌';
-    document.getElementById('pokerFootHint').textContent = '每次发牌均从 52 张牌中随机抽取，不重复';
+    setFootHint('pokerFootHint', '每次发牌均从 52 张牌中随机抽取，不重复');
     busy = true;
     bump('poker' + currentPoker);
     document.getElementById('pokerCount').textContent = '第 ' + counts['poker'+currentPoker] + ' 局';
@@ -1499,6 +1539,7 @@
     lastRoundNo: 0,
     lastHandRoundNo: 0,
     lastRenderedHandKey: '',
+    lastTurnAlertKey: '',
     reconnectTimer: null
   };
 
@@ -1987,7 +2028,7 @@
       currentCardGame = 'paodekuai';
       document.getElementById('pokerTitle').textContent = '跑得快';
       document.getElementById('pokerStageHint').textContent = '选牌后点出牌，或点不出';
-      document.getElementById('pokerFootHint').textContent = '牌型：单张/对子/三张/顺子/连对/三带一/三带二/四带二/炸弹；先出完者赢';
+      setFootHint('pokerFootHint', '牌型：单张/对子/三张/顺子/连对/三带一/三带二/四带二/炸弹；先出完者赢');
       showPage('poker-game');
       var pdkKey = 'pdk:' + round.no + ':' + (myHand && myHand.result ? myHand.result.length : 'none');
       if(pdkKey !== NET.lastRenderedHandKey){
@@ -2032,8 +2073,7 @@
         round.game === 'blackjack' ? '要牌接近21点，超过就爆点' :
         round.game === 'niuniu' ? '每人5张，自动算牛' :
         '点击下方按钮随机发牌';
-      document.getElementById('pokerFootHint').textContent =
-        (GAME_META[round.game] && GAME_META[round.game].tip) || '每人各发一手牌';
+      setFootHint('pokerFootHint', (GAME_META[round.game] && GAME_META[round.game].tip) || '每人各发一手牌');
       showPage('poker-game');
 
       var initial = round.game === 'tenhalf' ? 1 : (round.game === 'blackjack' ? 2 : round.count);
@@ -2063,6 +2103,14 @@
     }
 
     renderRoundResults(round);
+
+    if(round.turnUserId && NET.user && round.turnUserId === NET.user.id){
+      var alertKey = round.no + ':' + round.turnIndex;
+      if(NET.lastTurnAlertKey !== alertKey){
+        NET.lastTurnAlertKey = alertKey;
+        playTurnAlert();
+      }
+    }
 
     if(myHand && round.no !== NET.lastHandRoundNo){
       NET.lastHandRoundNo = round.no;
@@ -2352,6 +2400,7 @@
   }
 
   function renderHistory(rounds){
+    HISTORY_ROUNDS = rounds || [];
     var body = document.getElementById('historyBody');
     body.innerHTML = '';
     if(!rounds || rounds.length === 0){
@@ -2361,9 +2410,10 @@
       body.appendChild(empty);
       return;
     }
-    rounds.forEach(function(round){
+    rounds.forEach(function(round, roundIndex){
       var card = document.createElement('div');
-      card.className = 'history-round';
+      card.className = 'history-round clickable';
+      card.setAttribute('data-history-index', String(roundIndex));
 
       var head = document.createElement('div');
       head.className = 'history-head';
@@ -2617,6 +2667,105 @@
     sendWS({ type:'start_round' });
   }
 
+  var HISTORY_ROUNDS = [];
+
+  function playTurnAlert(){
+    try{ if(navigator.vibrate) navigator.vibrate([120, 60, 120]); }catch(e){}
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(AC){
+        var ctx = new AC();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(function(){ try{ osc.stop(); ctx.close(); }catch(e){} }, 180);
+      }
+    }catch(e){}
+  }
+
+  function shareRoom(){
+    if(!NET.room){ toast('先创建或加入房间'); return; }
+    var code = NET.room.code;
+    document.getElementById('shareCode').textContent = code;
+    document.getElementById('shareQr').src = '';
+    document.getElementById('shareUrl').textContent = '';
+    document.getElementById('shareModal').classList.add('show');
+    fetch(NET.base + '/api/room/qr?code=' + encodeURIComponent(code))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        document.getElementById('shareQr').src = d.dataUrl;
+        document.getElementById('shareUrl').textContent = d.url;
+      })
+      .catch(function(){ toast('二维码加载失败，请直接复制房间号'); });
+  }
+
+  function openHistoryDetail(index){
+    var round = HISTORY_ROUNDS[index];
+    if(!round) return;
+    document.getElementById('historyDetailTitle').textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game);
+    var body = document.getElementById('historyDetailBody');
+    body.innerHTML = '';
+    (round.hands || []).forEach(function(h){
+      var row = document.createElement('div');
+      row.className = 'result-row';
+      var nm = document.createElement('span');
+      nm.className = 'result-name';
+      nm.textContent = h.name;
+      var val = document.createElement('span');
+      val.className = 'result-value';
+      if(round.game === 'dice'){
+        val.textContent = h.result.join(' + ') + ' = ' + h.result.reduce(function(a,b){ return a+b; },0);
+      }else{
+        appendMiniCards(val, h.result || []);
+      }
+      var label = handTotalLabelForDetail(round.game, h);
+      if(label) val.textContent += ' · ' + label;
+      row.appendChild(nm);
+      row.appendChild(val);
+      body.appendChild(row);
+    });
+    document.getElementById('historyDetailModal').classList.add('show');
+  }
+
+  function handTotalLabelForDetail(game, h){
+    if(h.totalLabel) return h.totalLabel;
+    if(h.niuLabel) return h.niuLabel;
+    if(h.handLabel) return h.handLabel;
+    if(game === 'paodekuai') return '剩 ' + (h.cardCount || 0) + ' 张';
+    return '';
+  }
+
+  function openHelp(){
+    var game = (NET.room && NET.room.round && NET.room.round.game) ||
+      (NET.room && NET.room.game && NET.room.game.type) || currentCardGame || 'poker';
+    var meta = GAME_META[game] || {};
+    document.getElementById('helpTitle').textContent = (meta.name || game) + ' 玩法';
+    var body = document.getElementById('helpBody');
+    body.innerHTML = '';
+    var p1 = document.createElement('p');
+    p1.textContent = meta.tip || '';
+    body.appendChild(p1);
+    var p2 = document.createElement('p');
+    p2.textContent = gameRule(game);
+    body.appendChild(p2);
+    if(game === 'paodekuai'){
+      var p3 = document.createElement('p');
+      p3.textContent = '牌型：单张、对子、三张、顺子(5张起)、连对(3对起)、三带一、三带二、四带二、炸弹。炸弹最大，同牌型同张数比点数。';
+      body.appendChild(p3);
+    }
+    if(game === 'poker' || game === 'dice'){
+      var p4 = document.createElement('p');
+      p4.textContent = '自由玩法：数量自定义，程序不判输赢，亮牌后大家一起看。';
+      body.appendChild(p4);
+    }
+    document.getElementById('helpModal').classList.add('show');
+  }
+
   function showConfirm(title, message, onConfirm){
     var modal = document.getElementById('confirmModal');
     document.getElementById('confirmTitle').textContent = title || '提示';
@@ -2714,7 +2863,7 @@
         document.getElementById('pokerStandBtn').style.display = 'none';
         document.getElementById('pokerRevealBtn').style.display = 'none';
         document.getElementById('pokerStageHint').textContent = '点击下方按钮随机发牌';
-        document.getElementById('pokerFootHint').textContent = '每次发牌均从 52 张牌中随机抽取，不重复';
+        setFootHint('pokerFootHint', '每次发牌均从 52 张牌中随机抽取，不重复');
         showPage('poker-game');
         renderPokerBacks(currentPoker);
       });
@@ -2749,6 +2898,48 @@
     if(revealBtn) revealBtn.addEventListener('click', revealAction);
     var diceRevealBtn = document.getElementById('diceRevealBtn');
     if(diceRevealBtn) diceRevealBtn.addEventListener('click', revealAction);
+    var shareRoomBtn = document.getElementById('shareRoomBtn');
+    if(shareRoomBtn) shareRoomBtn.addEventListener('click', shareRoom);
+    var shareModalCloseBtn = document.getElementById('shareModalCloseBtn');
+    if(shareModalCloseBtn) shareModalCloseBtn.addEventListener('click', function(){
+      document.getElementById('shareModal').classList.remove('show');
+    });
+    var shareCopyBtn = document.getElementById('shareCopyBtn');
+    if(shareCopyBtn) shareCopyBtn.addEventListener('click', function(){
+      var d = document.getElementById('shareUrl').textContent;
+      if(d && navigator.clipboard){
+        navigator.clipboard.writeText(d).then(function(){ toast('链接已复制'); }, function(){ toast('请手动复制'); });
+      }else{
+        toast('房间号：' + (NET.room && NET.room.code));
+      }
+    });
+    var shareNativeBtn = document.getElementById('shareNativeBtn');
+    if(shareNativeBtn) shareNativeBtn.addEventListener('click', function(){
+      var text = '来「喝酒游戏」玩一局！房间号：' + (NET.room && NET.room.code) + ' ' + document.getElementById('shareUrl').textContent;
+      if(navigator.share){
+        navigator.share({ title:'喝酒游戏', text:text }).catch(function(){});
+      }else{
+        toast('请点复制分享链接');
+      }
+    });
+    var historyDetailCloseBtn = document.getElementById('historyDetailCloseBtn');
+    if(historyDetailCloseBtn) historyDetailCloseBtn.addEventListener('click', function(){
+      document.getElementById('historyDetailModal').classList.remove('show');
+    });
+    var historyBody = document.getElementById('historyBody');
+    if(historyBody) historyBody.addEventListener('click', function(e){
+      var t = e.target.closest ? e.target.closest('[data-history-index]') : null;
+      if(t) openHistoryDetail(parseInt(t.getAttribute('data-history-index'),10));
+    });
+    var helpCloseBtn = document.getElementById('helpCloseBtn');
+    if(helpCloseBtn) helpCloseBtn.addEventListener('click', function(){
+      document.getElementById('helpModal').classList.remove('show');
+    });
+    var pokerHelpBtn = document.getElementById('pokerHelpBtn');
+    if(pokerHelpBtn) pokerHelpBtn.addEventListener('click', openHelp);
+    var diceHelpBtn = document.getElementById('diceHelpBtn');
+    if(diceHelpBtn) diceHelpBtn.addEventListener('click', openHelp);
+
     var checkUpdateBtn = document.getElementById('checkUpdateBtn');
     if(checkUpdateBtn) checkUpdateBtn.addEventListener('click', function(){ checkUpdate(true); });
     var closeUpdateBtn = document.getElementById('closeUpdateBtn');
@@ -2843,6 +3034,12 @@
     var closeGameModalBtn = document.getElementById('closeGameModalBtn');
     if(closeGameModalBtn) closeGameModalBtn.addEventListener('click', function(){
       document.getElementById('gameModal').classList.remove('show');
+    });
+    ['shareModal','historyDetailModal','helpModal'].forEach(function(id){
+      var el = document.getElementById(id);
+      if(el) el.addEventListener('click', function(e){
+        if(e.target === el) el.classList.remove('show');
+      });
     });
     var handModal = document.getElementById('handModal');
     if(handModal){

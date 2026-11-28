@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
+import QRCode from 'qrcode';
 import websocket from '@fastify/websocket';
 import { createDb } from './db.js';
 import { RoomManager, normalizeGame, httpError } from './rooms.js';
@@ -81,6 +82,18 @@ app.setErrorHandler((err, req, reply) => {
 app.get('/api/health', async () => ({ ok: true, rooms: rooms.rooms.size, uptime: process.uptime() }));
 
 const VERSION_FILE = process.env.VERSION_FILE || '/var/www/html/download/version.json';
+app.get('/api/room/qr', async (req) => {
+  const code = String((req.query && req.query.code) || '');
+  if (!CODE_RE.test(code)) throw httpError(400, '房间号是 6 位数字');
+  const url = 'https://43.163.200.132.sslip.io:18080/download/?room=' + code;
+  const dataUrl = await QRCode.toDataURL(url, {
+    width: 320,
+    margin: 2,
+    color: { dark: '#241633', light: '#FFFFFF' }
+  });
+  return { dataUrl, url };
+});
+
 app.get('/api/version', async () => {
   try {
     const raw = fs.readFileSync(VERSION_FILE, 'utf8');
