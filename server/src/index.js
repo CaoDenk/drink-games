@@ -80,6 +80,23 @@ app.setErrorHandler((err, req, reply) => {
 
 app.get('/api/health', async () => ({ ok: true, rooms: rooms.rooms.size, uptime: process.uptime() }));
 
+const VERSION_FILE = process.env.VERSION_FILE || '/var/www/html/download/version.json';
+app.get('/api/version', async () => {
+  try {
+    const raw = fs.readFileSync(VERSION_FILE, 'utf8');
+    const data = JSON.parse(raw);
+    return {
+      versionCode: Number(data.versionCode) || 0,
+      versionName: String(data.versionName || ''),
+      url: String(data.url || ''),
+      sha256: String(data.sha256 || ''),
+      notes: String(data.notes || '')
+    };
+  } catch {
+    return { versionCode: 0, versionName: '', url: '', sha256: '', notes: '' };
+  }
+});
+
 app.post(
   '/api/auth/guest',
   { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },

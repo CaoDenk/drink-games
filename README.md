@@ -40,6 +40,16 @@ cd app && npm install && npx cap sync android
 - 下载页：https://43.163.200.132.sslip.io:18080/download/
 - 最新版 APK：https://43.163.200.132.sslip.io:18080/download/drink-shake-latest.apk
 
+## 自动更新
+
+- App 启动后请求 `GET /api/version`，若服务端 `versionCode` 大于内置 `APP_VERSION_CODE`，弹出更新提示
+- 点「立即更新」由原生插件 `ApkUpdater` 下载 APK、校验 SHA-256，并调用系统安装器覆盖安装
+- 版本元数据文件：`/var/www/html/download/version.json`（由 nginx 提供，Fastify `/api/version` 读取）
+- 发布新版本时需要同步改三处：
+  1. `app/android/app/build.gradle` 的 `versionCode` / `versionName`
+  2. `app/www/index.html` 里的 `APP_VERSION_CODE`
+  3. 服务器上的 `version.json`（versionCode / versionName / url / sha256 / notes）
+
 ## 注意事项
 
 - Android 应用 ID：`com.caodenk.drinkgames`（已从 `com.drink.shake` 改为与仓库一致，不兼容旧版安装，需重新下载安装）

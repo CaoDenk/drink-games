@@ -66,6 +66,8 @@
   }
   .game-card:active{transform:scale(.97);background:rgba(255,211,106,.14);}
   .game-card span{font-size:20px;}
+  .update-info{text-align:center;font-size:18px;font-weight:800;color:var(--gold);margin:10px 0;}
+  .update-notes{text-align:center;font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:18px;}
   .pick-card.selected{background:rgba(255,211,106,.18);border-color:rgba(255,211,106,.6);}
   .offline-seat{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);}
   .offline-seat:first-of-type{border-top:none;}
@@ -426,6 +428,7 @@
     <div class="home-footer">
       <span>累计已玩 <b id="totalCount">0</b> 局</span>
       <button class="reset-btn" id="resetBtn">重置记录</button>
+      <button class="reset-btn" id="checkUpdateBtn">检查更新</button>
     </div>
   </section>
 
@@ -630,6 +633,21 @@
 
 </div>
 
+<div class="modal" id="updateModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>发现新版本</h3>
+      <button class="modal-close" id="closeUpdateBtn">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="update-info" id="updateInfo"></div>
+      <div class="update-notes" id="updateNotes"></div>
+      <button class="start-btn" id="doUpdateBtn">立 即 更 新</button>
+      <button class="history-link" id="laterUpdateBtn">稍后再说</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="gameModal">
   <div class="modal-card">
     <div class="modal-head">
@@ -660,6 +678,9 @@
 (function(){
   'use strict';
 
+  var APP_VERSION_CODE = 24;
+  var IS_NATIVE = false;
+  var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
   var KEYS = ['total','poker5','poker3','poker2','poker1','dice1','dice2','dice3','dice4','dice5','dice6','niuniu','tenhalf','blackjack'];
   var GAME_META = {
@@ -694,6 +715,51 @@
     if(!isJudgedGame(round.game)) return true;
     var hands = round.hands || [];
     return hands.length === 0 || hands.every(function(h){ return !!h.revealed; });
+  }
+
+  function checkUpdate(manual){
+    if(!IS_NATIVE){
+      if(manual) toast('请在已安装的 APK 内检查更新');
+      return;
+    }
+    fetch(NET.base + '/api/version', { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.versionCode > APP_VERSION_CODE){
+          LATEST_UPDATE = d;
+          document.getElementById('updateInfo').textContent = 'v' + d.versionName + '（当前 v' + APP_VERSION_CODE + '）';
+          document.getElementById('updateNotes').textContent = d.notes || '新版已发布';
+          document.getElementById('updateModal').classList.add('show');
+        }else if(manual){
+          toast('已经是最新版本');
+        }
+      })
+      .catch(function(){
+        if(manual) toast('检查失败，请稍后重试');
+      });
+  }
+
+  function doUpdate(){
+    if(!LATEST_UPDATE) return;
+    var btn = document.getElementById('doUpdateBtn');
+    btn.textContent = '正 在 下 载…';
+    btn.disabled = true;
+    var plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApkUpdater;
+    if(plugin && plugin.downloadAndInstall){
+      plugin.downloadAndInstall({ url:LATEST_UPDATE.url, sha256:LATEST_UPDATE.sha256 })
+        .then(function(){
+          btn.textContent = '立 即 更 新';
+          btn.disabled = false;
+          document.getElementById('updateModal').classList.remove('show');
+        })
+        .catch(function(err){
+          toast((err && err.message) || '更新失败，可打开下载页手动安装');
+          btn.textContent = '立 即 更 新';
+          btn.disabled = false;
+        });
+    }else{
+      window.open(LATEST_UPDATE.url, '_system');
+    }
   }
 
   function gameName(type){
@@ -2311,6 +2377,19 @@
     if(revealBtn) revealBtn.addEventListener('click', revealAction);
     var diceRevealBtn = document.getElementById('diceRevealBtn');
     if(diceRevealBtn) diceRevealBtn.addEventListener('click', revealAction);
+    var checkUpdateBtn = document.getElementById('checkUpdateBtn');
+    if(checkUpdateBtn) checkUpdateBtn.addEventListener('click', function(){ checkUpdate(true); });
+    var closeUpdateBtn = document.getElementById('closeUpdateBtn');
+    if(closeUpdateBtn) closeUpdateBtn.addEventListener('click', function(){
+      document.getElementById('updateModal').classList.remove('show');
+    });
+    var laterUpdateBtn = document.getElementById('laterUpdateBtn');
+    if(laterUpdateBtn) laterUpdateBtn.addEventListener('click', function(){
+      document.getElementById('updateModal').classList.remove('show');
+    });
+    var doUpdateBtn = document.getElementById('doUpdateBtn');
+    if(doUpdateBtn) doUpdateBtn.addEventListener('click', doUpdate);
+
     document.getElementById('resetBtn').addEventListener('click', function(){
       if(window.confirm('确定要清空所有次数记录吗？')){
         counts = defaults();
@@ -2450,6 +2529,8 @@
     if(/^\d{6}$/.test(savedRoom)) restoreRoom();
     var isNative = !!(window.Capacitor || window.androidBridge ||
       (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge));
+    IS_NATIVE = isNative;
+    if(isNative) setTimeout(function(){ checkUpdate(false); }, 1200);
     if(isNative){
       if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
         navigator.serviceWorker.getRegistrations().then(function(regs){
