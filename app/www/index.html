@@ -128,6 +128,15 @@
     background:rgba(255,211,106,.18);border:1px solid rgba(255,211,106,.45);
     color:var(--gold);white-space:nowrap;cursor:pointer;
   }
+  .turn-banner{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    max-width:420px;margin:10px auto 0;padding:10px 14px;border-radius:14px;
+    background:linear-gradient(135deg,rgba(255,211,106,.25),rgba(255,159,67,.12));
+    border:1px solid rgba(255,211,106,.55);color:var(--gold);
+    font-weight:900;font-size:15px;box-shadow:0 4px 16px rgba(255,159,67,.18);
+  }
+  .turn-banner.me{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;}
+  .result-row.current{background:rgba(255,211,106,.1);border-radius:10px;}
   .back-to-game{
     position:fixed;right:16px;bottom:max(86px,calc(env(safe-area-inset-bottom) + 72px));z-index:98;
     padding:11px 18px;border-radius:999px;border:2px solid var(--gold);
@@ -541,6 +550,7 @@
       <div class="topbar-room" id="pokerRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="pokerCount">第 0 局</div>
     </div>
+    <div class="turn-banner" id="pokerTurnBanner" style="display:none;"></div>
     <div class="stage">
       <div class="stage-hint-top" id="pokerStageHint">点击下方按钮随机发牌</div>
       <div class="cards-row" id="cardsRow" data-n="5"></div>
@@ -565,6 +575,7 @@
       <div class="topbar-room" id="diceRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="diceCount">第 0 局</div>
     </div>
+    <div class="turn-banner" id="diceTurnBanner" style="display:none;"></div>
     <div class="dice-stage">
       <div class="stage-hint-top">点击下方按钮摇骰子</div>
       <div class="dice-row" id="diceRow"></div>
@@ -712,7 +723,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 26;
+  var APP_VERSION_CODE = 27;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -745,9 +756,11 @@
   }
 
   function roundAllRevealed(round){
-    if(!round || round.status !== 'done') return false;
-    if(!isJudgedGame(round.game)) return true;
+    if(!round) return false;
     var hands = round.hands || [];
+    if(round.status === 'reveal') return hands.length > 0 && hands.every(function(h){ return !!h.revealed; });
+    if(round.status !== 'done') return false;
+    if(!isJudgedGame(round.game)) return true;
     return hands.length === 0 || hands.every(function(h){ return !!h.revealed; });
   }
 
@@ -859,6 +872,23 @@
     });
   }
 
+  function syncTurnBanner(){
+    ['poker','dice'].forEach(function(k){
+      var el = document.getElementById(k + 'TurnBanner');
+      if(!el) return;
+      var round = NET.room && NET.room.round;
+      if(round && round.status === 'collecting' && round.turnUserId){
+        var p = NET.room.players.find(function(x){ return x.id === round.turnUserId; });
+        var isMe = !!(NET.user && round.turnUserId === NET.user.id);
+        el.textContent = isMe ? '轮到你了 · 现在操作' : ('轮到 ' + (p ? p.name : '玩家') + ' 操作');
+        el.className = 'turn-banner' + (isMe ? ' me' : '');
+        el.style.display = 'flex';
+      }else{
+        el.style.display = 'none';
+      }
+    });
+  }
+
   function syncBackToGame(){
     var btn = document.getElementById('backToGameBtn');
     if(!btn) return;
@@ -893,6 +923,7 @@
     window.scrollTo(0,0);
     refreshCountsUI();
     syncGameRoomBar();
+    syncTurnBanner();
     syncBackToGame();
   }
 
@@ -1708,6 +1739,10 @@
         if(round.hands[i].userId === myId) myHand = round.hands[i];
       }
     }
+    if(round && round.status === 'reveal'){
+      toast(myHand && !myHand.revealed ? '请点亮牌按钮亮牌' : '等待所有人亮牌后结算');
+      return;
+    }
     if(round && round.status === 'collecting'){
       if(!myHand){
         sendWS({ type:'draw' });
@@ -1781,6 +1816,12 @@
     if(waiting){
       btn.disabled = true;
       btn.textContent = '等待下一局';
+      return;
+    }
+    if(round && round.status === 'reveal'){
+      standBtn && (standBtn.style.display = 'none');
+      btn.disabled = true;
+      btn.textContent = '等待大家亮牌';
       return;
     }
     var notTurn = collecting && round.turnUserId && NET.user && round.turnUserId !== NET.user.id;
@@ -1923,7 +1964,7 @@
     title.textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game) + turnName + ' · ' +
       (round.status === 'done'
         ? (round.loserCount === 0 ? '已结束 · 不固定输家' : ('已结束 · 输 ' + (round.loserCount || 1) + ' 家'))
-        : '进行中');
+        : (round.status === 'reveal' ? '等待亮牌' : '进行中'));
     wrap.appendChild(title);
 
     var handMap = {};
@@ -1955,7 +1996,8 @@
       var isLoser = (round.loserIds || []).indexOf(p.id) >= 0;
       var isWinner = (round.winnerIds || []).indexOf(p.id) >= 0;
       var row = document.createElement('div');
-      row.className = 'result-row' + (hand ? '' : ' pending') + (isLoser ? ' loser' : '') + (isWinner ? ' winner' : '');
+      row.className = 'result-row' + (hand ? '' : ' pending') + (isLoser ? ' loser' : '') + (isWinner ? ' winner' : '') +
+        (round.status === 'collecting' && round.turnUserId === p.id ? ' current' : '');
 
       var nm = document.createElement('span');
       nm.className = 'result-name';
@@ -2017,7 +2059,11 @@
 
     var note = document.createElement('div');
     note.className = 'results-note';
-    if(round.status === 'done' && isJudgedGame(round.game) && round.loserCount === 0){
+    if(round.status === 'reveal'){
+      note.textContent = isJudgedGame(round.game) ? '有人还没亮牌，全部亮完才结算' : '全部发完，查看大家的牌';
+    }else if(round.status === 'done' && (round.game === 'tenhalf' || round.game === 'blackjack') && !roundAllRevealed(round)){
+      note.textContent = '所有人都停牌/爆点了，现在可以亮牌';
+    }else if(round.status === 'done' && isJudgedGame(round.game) && round.loserCount === 0){
       note.textContent = '不固定输家：只给名次，谁喝酒大家自己决定';
     }else if(round.status === 'done' && !roundAllRevealed(round)){
       var left = (round.hands || []).filter(function(h){ return !h.revealed; }).length;
@@ -2262,7 +2308,8 @@
 
     var startBtn = document.getElementById('roomStartBtn');
     var collecting = !!(room.round && room.round.status === 'collecting');
-    var needReveal = !!(room.round && room.round.status === 'done' && !roundAllRevealed(room.round));
+    var revealing = !!(room.round && room.round.status === 'reveal');
+    var needReveal = revealing || !!(room.round && room.round.status === 'done' && !roundAllRevealed(room.round));
     startBtn.disabled = !isHost || collecting || needReveal;
     if(needReveal){
       startBtn.textContent = '等 待 大 家 亮 牌';
@@ -2284,7 +2331,7 @@
     for(var k=0;k<room.players.length;k++) if(room.players[k].online) online++;
     var meta = GAME_META[room.game.type] || { name: room.game.type, tip: '' };
     var progress = '本局已发牌 ' + drawn + '/' + online + ' 人，已亮牌 ' + revealed + ' 人' +
-      (needReveal ? '，亮完才能开下一局' : '');
+      (needReveal ? '，全部亮完才结算' : '');
     if(collecting && room.round && room.round.turnUserId){
       var turnPlayer = room.players.find(function(p){ return p.id === room.round.turnUserId; });
       if(turnPlayer) progress = '轮到 ' + turnPlayer.name + ' · ' + progress;
@@ -2295,6 +2342,7 @@
     document.getElementById('roomHint').textContent = isHost
       ? (collecting ? (progress + '，' + loserHint) : ('你是房主，当前玩法：' + meta.name + '，' + loserHint + '。' + (meta.tip || '')))
       : (collecting ? (progress + '，' + loserHint) : ('房主开始后：' + (meta.tip || '') + '，' + loserHint));
+    syncTurnBanner();
     syncBackToGame();
   }
 

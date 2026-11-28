@@ -633,7 +633,7 @@ export class RoomManager {
   startRound(code, userId) {
     const room = this.getForUser(code, userId);
     if (room.hostId !== userId) throw httpError(403, '只有房主可以开始游戏');
-    if (room.round && room.round.status === 'collecting') {
+    if (room.round && room.round.status !== 'done') {
       throw httpError(409, '本局还没结束');
     }
     if (room.round && room.round.status === 'done' && JUDGED_GAMES.has(room.round.game)) {
@@ -782,6 +782,9 @@ export class RoomManager {
     const room = this.getForUser(code, userId);
     const round = room.round;
     if (!round) throw httpError(409, '当前没有对局');
+    if (round.status !== 'collecting' && round.status !== 'reveal') {
+      throw httpError(409, '本局已结算');
+    }
     if (!this.isEligible(room, room.players.get(userId))) {
       throw httpError(409, '你是本局中途加入，请等下一局');
     }
@@ -789,6 +792,7 @@ export class RoomManager {
     if (!hand) throw httpError(409, '你还没发牌');
     if (!hand.revealed) {
       hand.revealed = true;
+      this.recomputeRound(room);
       this.broadcastRound(room);
     }
     return this.publicRound(round, userId);
@@ -796,7 +800,7 @@ export class RoomManager {
 
   recomputeRound(room) {
     const round = room.round;
-    if (!round || round.status !== 'collecting') return;
+    if (!round || (round.status !== 'collecting' && round.status !== 'reveal')) return;
     const online = [...room.players.values()].filter((p) => p.online);
     if (online.length === 0) return;
     const needsAction = (id) => {
@@ -812,8 +816,18 @@ export class RoomManager {
       return needsAction(id);
     });
     if (pending.length === 0) {
-      round.status = 'done';
-      this.finishRound(room);
+      if (JUDGED_GAMES.has(round.game)) {
+        const allRevealed = Object.values(round.hands).every((h) => !!h.revealed);
+        if (allRevealed) {
+          round.status = 'done';
+          this.finishRound(room);
+        } else if (round.status !== 'reveal') {
+          round.status = 'reveal';
+        }
+      } else {
+        round.status = 'done';
+        this.finishRound(room);
+      }
     }
   }
 
@@ -874,7 +888,8 @@ export class RoomManager {
     const participants = (round.participants || []).map((p) => ({ id: p.id, name: p.name }));
     const seen = new Set(participants.map((p) => p.id));
     const hands = Object.values(round.hands).map((h) => {
-      const autoReveal = round.status === 'done' && (round.game === 'poker' || round.game === 'dice');
+      const autoReveal = (round.status === 'done' || round.status === 'reveal') &&
+        (round.game === 'poker' || round.game === 'dice');
       const revealed = !!forceReveal || !!h.revealed || autoReveal;
       const canSee = revealed || h.userId === viewerId;
       return {
