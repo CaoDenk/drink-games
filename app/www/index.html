@@ -122,7 +122,18 @@
     color:#fff;font-size:22px;display:grid;place-items:center;cursor:pointer;
   }
   .back-btn:active{background:rgba(255,255,255,.17);}
-  .topbar h2{font-size:21px;margin:0;font-weight:800;letter-spacing:.5px;}
+  .topbar h2{font-size:21px;margin:0;font-weight:800;letter-spacing:.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .topbar-room{
+    font-size:11px;font-weight:900;letter-spacing:2px;padding:4px 8px;border-radius:8px;
+    background:rgba(255,211,106,.18);border:1px solid rgba(255,211,106,.45);
+    color:var(--gold);white-space:nowrap;cursor:pointer;
+  }
+  .back-to-game{
+    position:fixed;right:16px;bottom:max(86px,calc(env(safe-area-inset-bottom) + 72px));z-index:98;
+    padding:11px 18px;border-radius:999px;border:2px solid var(--gold);
+    background:rgba(36,22,51,.96);color:var(--gold);font-weight:900;font-size:14px;
+    box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;
+  }
   .subtitle{color:var(--muted);font-size:14px;margin:10px 0 26px;}
   .count-badge{
     margin-left:auto;white-space:nowrap;
@@ -527,11 +538,8 @@
     <div class="topbar">
       <button class="back-btn" data-go="poker-setup">‹</button>
       <h2 id="pokerTitle">扑克 · 5张</h2>
+      <div class="topbar-room" id="pokerRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="pokerCount">第 0 局</div>
-    </div>
-    <div class="game-room-bar" id="pokerRoomBar" style="display:none;">
-      房间号 <b id="pokerRoomCode">------</b>
-      <button class="mini-copy" id="pokerCopyRoomBtn">复制</button>
     </div>
     <div class="stage">
       <div class="stage-hint-top" id="pokerStageHint">点击下方按钮随机发牌</div>
@@ -554,11 +562,8 @@
     <div class="topbar">
       <button class="back-btn" data-go="dice-setup">‹</button>
       <h2 id="diceTitle">骰子 · 3颗</h2>
+      <div class="topbar-room" id="diceRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="diceCount">第 0 局</div>
-    </div>
-    <div class="game-room-bar" id="diceRoomBar" style="display:none;">
-      房间号 <b id="diceRoomCode">------</b>
-      <button class="mini-copy" id="diceCopyRoomBtn">复制</button>
     </div>
     <div class="dice-stage">
       <div class="stage-hint-top">点击下方按钮摇骰子</div>
@@ -660,6 +665,8 @@
 
 </div>
 
+<button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
+
 <div class="modal" id="updateModal">
   <div class="modal-card">
     <div class="modal-head">
@@ -705,7 +712,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 25;
+  var APP_VERSION_CODE = 26;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -841,16 +848,27 @@
   // ---------- 页面切换 ----------
   function syncGameRoomBar(){
     ['poker','dice'].forEach(function(k){
-      var bar = document.getElementById(k + 'RoomBar');
       var code = document.getElementById(k + 'RoomCode');
-      if(!bar || !code) return;
+      if(!code) return;
       if(NET.room){
-        bar.style.display = 'flex';
+        code.style.display = 'inline-block';
         code.textContent = NET.room.code;
       }else{
-        bar.style.display = 'none';
+        code.style.display = 'none';
       }
     });
+  }
+
+  function syncBackToGame(){
+    var btn = document.getElementById('backToGameBtn');
+    if(!btn) return;
+    var active = document.querySelector('.page.active');
+    var target = null;
+    if(NET.room && NET.room.round){
+      target = NET.room.round.game === 'dice' ? 'dice-game' : 'poker-game';
+    }
+    var show = !!(target && active && active.id !== 'page-' + target);
+    btn.style.display = show ? 'block' : 'none';
   }
 
   function showPage(id){
@@ -875,6 +893,7 @@
     window.scrollTo(0,0);
     refreshCountsUI();
     syncGameRoomBar();
+    syncBackToGame();
   }
 
   function refreshCountsUI(){
@@ -2276,6 +2295,7 @@
     document.getElementById('roomHint').textContent = isHost
       ? (collecting ? (progress + '，' + loserHint) : ('你是房主，当前玩法：' + meta.name + '，' + loserHint + '。' + (meta.tip || '')))
       : (collecting ? (progress + '，' + loserHint) : ('房主开始后：' + (meta.tip || '') + '，' + loserHint));
+    syncBackToGame();
   }
 
   function renderCountChips(type, count, enabled){
@@ -2516,10 +2536,14 @@
 
     var copyBtn = document.getElementById('copyCodeBtn');
     if(copyBtn) copyBtn.addEventListener('click', copyRoomCode);
-    var pokerCopyRoomBtn = document.getElementById('pokerCopyRoomBtn');
-    if(pokerCopyRoomBtn) pokerCopyRoomBtn.addEventListener('click', copyRoomCode);
-    var diceCopyRoomBtn = document.getElementById('diceCopyRoomBtn');
-    if(diceCopyRoomBtn) diceCopyRoomBtn.addEventListener('click', copyRoomCode);
+    var pokerRoomCode = document.getElementById('pokerRoomCode');
+    if(pokerRoomCode) pokerRoomCode.addEventListener('click', copyRoomCode);
+    var diceRoomCode = document.getElementById('diceRoomCode');
+    if(diceRoomCode) diceRoomCode.addEventListener('click', copyRoomCode);
+    var backToGameBtn = document.getElementById('backToGameBtn');
+    if(backToGameBtn) backToGameBtn.addEventListener('click', function(){
+      if(NET.room && NET.room.round) applyRound(NET.room.round);
+    });
 
     var pokerSwitchBtn = document.getElementById('pokerSwitchGameBtn');
     if(pokerSwitchBtn) pokerSwitchBtn.addEventListener('click', openGameSwitch);
