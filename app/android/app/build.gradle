@@ -1,14 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "com.drink.shake"
+    namespace "com.caodenk.drinkgames"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.drink.shake"
+        applicationId "com.caodenk.drinkgames"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 20
-        versionName "2.6.0"
+        versionCode 21
+        versionName "3.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

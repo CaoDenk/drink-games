@@ -41,6 +41,6 @@ cd app && npm install && npx cap sync android
 
 ## 注意事项
 
-- Android 应用 ID 仍是 `com.drink.shake`，为了兼容已安装用户更新，**不要改**
+- Android 应用 ID：`com.caodenk.drinkgames`（已从 `com.drink.shake` 改为与仓库一致，不兼容旧版安装，需重新下载安装）
 - 不要提交 `app/release.keystore` 和 `server/data/jwt.secret`，泄露后别人可冒充签名更新或伪造登录
 - 线上 systemd 服务名目前仍是 `drink-shake`（历史部署名称）

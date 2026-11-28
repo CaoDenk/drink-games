@@ -1,4 +1,4 @@
-package com.drink.shake;
+package com.caodenk.drinkgames;
 
 import com.getcapacitor.BridgeActivity;
 
