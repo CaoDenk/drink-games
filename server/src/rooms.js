@@ -852,6 +852,31 @@ export class RoomManager {
     }
     room.round.turnIndex = firstTurn;
 
+    if (type === 'tenhalf' || type === 'blackjack') {
+      const ids = room.round.order;
+      const n = type === 'tenhalf' ? 1 : 2;
+      ids.forEach((id) => {
+        const hand = {
+          userId:id,
+          name:room.players.get(id)?.name || '玩家',
+          result:room.round.deck.splice(0, n),
+          revealed:false,
+          standing:false,
+          bust:false,
+          natural:false,
+          niuRank:0,
+          niuLabel:null,
+          handRank:null,
+          handLabel:null,
+          handScore:0,
+          total:null,
+          at:Date.now()
+        };
+        evaluateHand(hand, type, true);
+        room.round.hands[id] = hand;
+      });
+    }
+
     if (type === 'paodekuai') {
       const ids = room.round.order;
       const deck = room.round.deck;
@@ -896,6 +921,9 @@ export class RoomManager {
       throw httpError(409, '本局已结束，等待房主开始下一局');
     }
     if (round.game === 'paodekuai') throw httpError(400, '跑得快无需发牌，开局已发好，请出牌');
+    if (round.game === 'tenhalf' || round.game === 'blackjack') {
+      throw httpError(409, '开局已发牌，请直接要牌或停牌');
+    }
     if (round.hands[userId]) throw httpError(409, '你已经发过牌了');
     const player = room.players.get(userId);
     if (!player) throw httpError(403, '你不在这个房间里');
