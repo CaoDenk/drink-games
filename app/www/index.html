@@ -731,7 +731,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 29;
+  var APP_VERSION_CODE = 30;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1774,7 +1774,8 @@
         sendWS({ type:'hit' });
         return;
       }
-      toast('可点「亮牌」主动亮牌，或等待其他玩家');
+      var decisionGame = ['tenhalf','blackjack','paodekuai'].indexOf(round.game) >= 0;
+      toast(decisionGame ? '等待其他人停牌/出牌，之后才能亮牌' : '可点「亮牌」主动亮牌，或等待其他玩家');
       return;
     }
     if(round && round.status === 'done' && !roundAllRevealed(round)){
@@ -1858,7 +1859,8 @@
       var canPlay = !!(myTurn && hasCards && round.status === 'collecting' && !round.waitingFor);
       if(playBtn){ playBtn.style.display = canPlay ? 'block' : 'none'; }
       if(passBtn){ passBtn.style.display = (canPlay && round.trick) ? 'block' : 'none'; }
-      if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting) ? 'block' : 'none';
+      if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting &&
+        (round && (round.status === 'reveal' || round.status === 'done'))) ? 'block' : 'none';
       if(!NET.room || !round || round.status !== 'collecting'){
         // keep buttons hidden
       }
@@ -1869,7 +1871,10 @@
       if(btn) btn.style.display = 'block';
     }
     if(standBtn) standBtn.style.display = activeCard ? 'block' : 'none';
-    if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting) ? 'block' : 'none';
+    var decisionGameNow = !!(round && ['tenhalf','blackjack','paodekuai'].indexOf(round.game) >= 0);
+    var revealAllowed = !!(myHand && !myHand.revealed && !waiting &&
+      (!decisionGameNow || round.status === 'reveal' || round.status === 'done'));
+    if(revealBtn) revealBtn.style.display = revealAllowed ? 'block' : 'none';
     if(pokerReveal && isDice) pokerReveal.style.display = 'none';
 
     if(waiting){
@@ -2173,13 +2178,13 @@
     }else if(round.game === 'poker' || round.game === 'dice'){
       note.textContent = '自定义玩法，程序不判输赢；可主动亮牌，结束后所有人可见';
     }else if(round.game === 'tenhalf'){
-      note.textContent = '可要牌或停牌；超过10点半爆点，全部停牌后自动公开';
+      note.textContent = '可要牌或停牌；超过10点半爆点，全部停牌后才能亮牌';
     }else if(round.game === 'blackjack'){
-      note.textContent = '可要牌或停牌；超过21点爆点，全部停牌后自动公开';
+      note.textContent = '可要牌或停牌；超过21点爆点，全部停牌后才能亮牌';
     }else if(round.game === 'niuniu'){
       note.textContent = '每人5张，全部发完自动公开比牛';
     }else if(round.game === 'dice'){
-      note.textContent = '每人摇一次，可提前亮骰；全部摇完自动公开';
+      note.textContent = '每人摇一次，可提前亮骰；全部摇完后才能亮牌';
     }else{
       note.textContent = '每人各发一手牌，可提前亮牌；全部发完自动公开';
     }

@@ -1055,6 +1055,9 @@ export class RoomManager {
     if (round.status !== 'collecting' && round.status !== 'reveal') {
       throw httpError(409, '本局已结算');
     }
+    if (['tenhalf','blackjack','paodekuai'].includes(round.game) && round.status === 'collecting') {
+      throw httpError(409, '等所有人停牌/出完后再亮牌');
+    }
     if (!this.isEligible(room, room.players.get(userId))) {
       throw httpError(409, '你是本局中途加入，请等下一局');
     }
