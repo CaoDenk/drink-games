@@ -66,6 +66,25 @@
   }
   .game-card:active{transform:scale(.97);background:rgba(255,211,106,.14);}
   .game-card span{font-size:20px;}
+  .game-room-bar{
+    display:none;align-items:center;justify-content:center;gap:10px;
+    margin:8px 0;padding:8px 12px;border-radius:14px;
+    background:rgba(255,211,106,.12);border:1px solid rgba(255,211,106,.3);
+    font-size:12px;color:rgba(255,255,255,.75);
+  }
+  .game-room-bar b{font-size:17px;letter-spacing:4px;color:var(--gold);}
+  .mini-copy{
+    padding:4px 10px;border-radius:999px;border:1px solid rgba(255,211,106,.5);
+    background:rgba(255,211,106,.15);color:var(--gold);font-size:11px;font-weight:800;cursor:pointer;
+  }
+  .reveal-btn{
+    display:block;width:100%;max-width:420px;margin:12px auto 0;padding:15px;
+    border-radius:16px;border:2px solid var(--gold);
+    background:linear-gradient(135deg,rgba(255,211,106,.22),rgba(255,159,67,.12));
+    color:var(--gold);font-size:16px;font-weight:900;letter-spacing:2px;cursor:pointer;
+    box-shadow:0 0 18px rgba(255,211,106,.18);
+  }
+  .reveal-btn:active{transform:translateY(2px);}
   .update-info{text-align:center;font-size:18px;font-weight:800;color:var(--gold);margin:10px 0;}
   .update-notes{text-align:center;font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:18px;}
   .pick-card.selected{background:rgba(255,211,106,.18);border-color:rgba(255,211,106,.6);}
@@ -510,6 +529,10 @@
       <h2 id="pokerTitle">扑克 · 5张</h2>
       <div class="count-badge" id="pokerCount">第 0 局</div>
     </div>
+    <div class="game-room-bar" id="pokerRoomBar" style="display:none;">
+      房间号 <b id="pokerRoomCode">------</b>
+      <button class="mini-copy" id="pokerCopyRoomBtn">复制</button>
+    </div>
     <div class="stage">
       <div class="stage-hint-top" id="pokerStageHint">点击下方按钮随机发牌</div>
       <div class="cards-row" id="cardsRow" data-n="5"></div>
@@ -522,7 +545,7 @@
       <button class="start-btn" id="pokerStartBtn">发 牌</button>
       <button class="start-btn ghost" id="pokerStandBtn" style="display:none;">停 牌</button>
     </div>
-    <button class="history-link" id="pokerRevealBtn" style="display:none;">亮 牌给所有人看</button>
+    <button class="reveal-btn" id="pokerRevealBtn" style="display:none;">亮 牌 给 所 有 人 看</button>
     <div class="foot-hint" id="pokerFootHint">每次发牌均从 52 张牌中随机抽取，不重复</div>
   </section>
 
@@ -533,6 +556,10 @@
       <h2 id="diceTitle">骰子 · 3颗</h2>
       <div class="count-badge" id="diceCount">第 0 局</div>
     </div>
+    <div class="game-room-bar" id="diceRoomBar" style="display:none;">
+      房间号 <b id="diceRoomCode">------</b>
+      <button class="mini-copy" id="diceCopyRoomBtn">复制</button>
+    </div>
     <div class="dice-stage">
       <div class="stage-hint-top">点击下方按钮摇骰子</div>
       <div class="dice-row" id="diceRow"></div>
@@ -541,7 +568,7 @@
     <div class="round-results" id="diceResults"></div>
     <button class="history-link" id="diceHistoryBtn">查看历史记录</button>
     <button class="history-link" id="diceSwitchGameBtn" style="display:none;">切换游戏</button>
-    <button class="history-link" id="diceRevealBtn" style="display:none;">亮 骰给所有人看</button>
+    <button class="reveal-btn" id="diceRevealBtn" style="display:none;">亮 骰 给 所 有 人 看</button>
     <button class="start-btn" id="diceStartBtn">摇 一 摇</button>
     <div class="foot-hint">每人摇一次比点数，点数小的一方喝酒 🍺</div>
   </section>
@@ -678,7 +705,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 24;
+  var APP_VERSION_CODE = 25;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -812,6 +839,20 @@
   }
 
   // ---------- 页面切换 ----------
+  function syncGameRoomBar(){
+    ['poker','dice'].forEach(function(k){
+      var bar = document.getElementById(k + 'RoomBar');
+      var code = document.getElementById(k + 'RoomCode');
+      if(!bar || !code) return;
+      if(NET.room){
+        bar.style.display = 'flex';
+        code.textContent = NET.room.code;
+      }else{
+        bar.style.display = 'none';
+      }
+    });
+  }
+
   function showPage(id){
     if(!NET.room){
       var pr = document.getElementById('pokerResults');
@@ -833,6 +874,7 @@
     if(target) target.classList.add('active');
     window.scrollTo(0,0);
     refreshCountsUI();
+    syncGameRoomBar();
   }
 
   function refreshCountsUI(){
@@ -1935,6 +1977,25 @@
       wrap.appendChild(row);
     });
 
+    if(NET.room && round.status === 'collecting'){
+      NET.room.players.forEach(function(p){
+        if(!p.waitingNextRound) return;
+        for(var pi=0;pi<parts.length;pi++) if(parts[pi].id === p.id) return;
+        var wrow = document.createElement('div');
+        wrow.className = 'result-row pending';
+        var wnm = document.createElement('span');
+        wnm.className = 'result-name';
+        wnm.textContent = p.name + (NET.user && p.id === NET.user.id ? '（我）' : '');
+        var wval = document.createElement('span');
+        wval.className = 'result-value';
+        wval.textContent = '等待下一局';
+        appendTag(wval, '新加入', 'tag wait');
+        wrow.appendChild(wnm);
+        wrow.appendChild(wval);
+        wrap.appendChild(wrow);
+      });
+    }
+
     var note = document.createElement('div');
     note.className = 'results-note';
     if(round.status === 'done' && isJudgedGame(round.game) && round.loserCount === 0){
@@ -2138,7 +2199,7 @@
       if(p.waitingNextRound){
         var wait = document.createElement('span');
         wait.className = 'tag wait';
-        wait.textContent = '下局参与';
+        wait.textContent = '等待下一局';
         tags.appendChild(wait);
       }
 
@@ -2455,6 +2516,10 @@
 
     var copyBtn = document.getElementById('copyCodeBtn');
     if(copyBtn) copyBtn.addEventListener('click', copyRoomCode);
+    var pokerCopyRoomBtn = document.getElementById('pokerCopyRoomBtn');
+    if(pokerCopyRoomBtn) pokerCopyRoomBtn.addEventListener('click', copyRoomCode);
+    var diceCopyRoomBtn = document.getElementById('diceCopyRoomBtn');
+    if(diceCopyRoomBtn) diceCopyRoomBtn.addEventListener('click', copyRoomCode);
 
     var pokerSwitchBtn = document.getElementById('pokerSwitchGameBtn');
     if(pokerSwitchBtn) pokerSwitchBtn.addEventListener('click', openGameSwitch);
