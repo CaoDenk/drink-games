@@ -486,7 +486,7 @@ export class RoomManager {
       hostId: user.id,
       status: 'waiting',
       game,
-      loserCount: 1,
+      loserCount: 0,
       starterId: null,
       players: new Map(),
       round: null,

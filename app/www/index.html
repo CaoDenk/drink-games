@@ -85,6 +85,11 @@
     box-shadow:0 0 18px rgba(255,211,106,.18);
   }
   .reveal-btn:active{transform:translateY(2px);}
+  .confirm-body{text-align:center;font-size:14px;color:rgba(255,255,255,.75);line-height:1.7;margin:10px 0 20px;}
+  .confirm-actions{display:flex;gap:10px;}
+  .confirm-actions button{flex:1;padding:14px;border-radius:14px;font-size:15px;font-weight:900;cursor:pointer;}
+  .confirm-cancel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;}
+  .confirm-ok{background:linear-gradient(135deg,var(--gold),var(--gold2));border:none;color:#2a1600;}
   .update-info{text-align:center;font-size:18px;font-weight:800;color:var(--gold);margin:10px 0;}
   .update-notes{text-align:center;font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:18px;}
   .pick-card.selected{background:rgba(255,211,106,.18);border-color:rgba(255,211,106,.6);}
@@ -661,11 +666,6 @@
       <button class="game-row" data-type="suoha"><span class="game-icon">♠️</span>梭哈<span class="arrow">›</span></button>
       <button class="game-row" data-type="paodekuai"><span class="game-icon">🏃</span>跑得快<span class="arrow">›</span></button>
     </div>
-    <div id="loserCountSection">
-      <div class="field-label">输家数量（喝酒人数）</div>
-      <div class="chips" id="loserCountChips"></div>
-    </div>
-
     <div class="field-label">自由扑克 / 自由骰子（程序不判输赢）</div>
     <div class="game-list game-type-list" id="customGameSeg">
       <button class="game-row active" data-type="poker"><span class="game-icon">🃏</span>自由扑克<span class="arrow">›</span></button>
@@ -685,6 +685,30 @@
 </div>
 
 <button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
+
+<div class="modal" id="rankingModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>上一局结果排序</h3><button class="modal-close" id="rankingCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div id="rankingList"></div>
+      <button class="start-btn" id="rankingNextBtn" style="margin-top:16px;">开 始 下 一 局</button>
+      <button class="history-link" id="rankingCancelBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="confirmModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="confirmTitle">提示</h3><button class="modal-close" id="confirmCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="confirm-body" id="confirmMessage"></div>
+      <div class="confirm-actions">
+        <button class="confirm-cancel" id="confirmCancelBtn">取消</button>
+        <button class="confirm-ok" id="confirmOkBtn">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="updateModal">
   <div class="modal-card">
@@ -731,7 +755,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 31;
+  var APP_VERSION_CODE = 33;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1783,7 +1807,11 @@
       return;
     }
     if(NET.room.you && NET.room.you.isHost){
-      sendWS({ type:'start_round' });
+      if(round && round.status === 'done'){
+        showRankingModal(round, function(){ sendWS({ type:'start_round' }); });
+      }else{
+        sendWS({ type:'start_round' });
+      }
       return;
     }
     toast('等待房主开始下一局');
@@ -2169,7 +2197,7 @@
     }else if(round.status === 'done' && (round.game === 'tenhalf' || round.game === 'blackjack') && !roundAllRevealed(round)){
       note.textContent = '所有人都停牌/爆点了，现在可以亮牌';
     }else if(round.status === 'done' && isJudgedGame(round.game) && round.loserCount === 0){
-      note.textContent = '不固定输家：只给名次，谁喝酒大家自己决定';
+      note.textContent = '本局名次如上，谁喝酒大家自己决定';
     }else if(round.status === 'done' && !roundAllRevealed(round)){
       var left = (round.hands || []).filter(function(h){ return !h.revealed; }).length;
       note.textContent = '还有 ' + left + ' 人未亮牌，亮完后房主才能开下一局';
@@ -2389,29 +2417,6 @@
     }
     renderCountChips(room.game.type, room.game.count, isHost);
 
-    var loserSection = document.getElementById('loserCountSection');
-    if(loserSection) loserSection.style.display = isJudgedGame(room.game.type) ? 'block' : 'none';
-
-    var loserWrap = document.getElementById('loserCountChips');
-    if(loserWrap){
-      loserWrap.innerHTML = '';
-      var loserCount = (room.loserCount == null ? 1 : room.loserCount);
-      var noneBtn = document.createElement('button');
-      noneBtn.className = 'chip' + (loserCount === 0 ? ' active' : '');
-      noneBtn.textContent = '不固定';
-      noneBtn.disabled = !isHost;
-      noneBtn.onclick = function(){ sendLoserCount(0); };
-      loserWrap.appendChild(noneBtn);
-      for(var ln=1; ln<room.maxPlayers; ln++){
-        var lb = document.createElement('button');
-        lb.className = 'chip' + (loserCount === ln ? ' active' : '');
-        lb.textContent = ln + ' 家';
-        lb.disabled = !isHost;
-        lb.onclick = (function(n){ return function(){ sendLoserCount(n); }; })(ln);
-        loserWrap.appendChild(lb);
-      }
-    }
-
     var startBtn = document.getElementById('roomStartBtn');
     var collecting = !!(room.round && room.round.status === 'collecting');
     var revealing = !!(room.round && room.round.status === 'reveal');
@@ -2443,8 +2448,7 @@
       if(turnPlayer) progress = '轮到 ' + turnPlayer.name + ' · ' + progress;
     }
     var judged = isJudgedGame(room.game.type);
-    var loserCountVal = (room.loserCount == null ? 1 : room.loserCount);
-    var loserHint = !judged ? '程序不判输赢' : (loserCountVal === 0 ? '不固定输家，自己决定谁喝' : ('输 ' + loserCountVal + ' 家'));
+    var loserHint = judged ? '本局结束后按名次排序，谁喝大家定' : '程序不判输赢';
     document.getElementById('roomHint').textContent = isHost
       ? (collecting ? (progress + '，' + loserHint) : ('你是房主，当前玩法：' + meta.name + '，' + loserHint + '。' + (meta.tip || '')))
       : (collecting ? (progress + '，' + loserHint) : ('房主开始后：' + (meta.tip || '') + '，' + loserHint));
@@ -2484,15 +2488,6 @@
     if(tip) tip.textContent = meta.tip || '';
   }
 
-  function sendLoserCount(count){
-    if(!NET.room || !NET.room.you || !NET.room.you.isHost) return;
-    if(NET.room.round && NET.room.round.status === 'collecting'){
-      toast('本局进行中，结束后再改');
-      return;
-    }
-    sendWS({ type:'set_loser_count', count:count });
-  }
-
   function sendGame(type, count){
     if(!NET.room || !NET.room.you || !NET.room.you.isHost) return;
     if(NET.room.round && NET.room.round.status === 'collecting'){
@@ -2502,30 +2497,93 @@
     sendWS({ type:'set_game', game:{ type:type, count:count } });
   }
 
+  function showRankingModal(round, onNext){
+    var modal = document.getElementById('rankingModal');
+    var list = document.getElementById('rankingList');
+    list.innerHTML = '';
+    var ranking = (round && round.ranking) || [];
+    if(ranking.length === 0){
+      var empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = '本局暂无排名';
+      list.appendChild(empty);
+    }
+    ranking.forEach(function(r){
+      var row = document.createElement('div');
+      row.className = 'result-row';
+      var nm = document.createElement('span');
+      nm.className = 'result-name';
+      nm.textContent = '第' + r.rank + '名 · ' + r.name;
+      var val = document.createElement('span');
+      val.className = 'result-value';
+      val.textContent = r.label || '';
+      row.appendChild(nm);
+      row.appendChild(val);
+      list.appendChild(row);
+    });
+    modal.classList.add('show');
+    var next = document.getElementById('rankingNextBtn');
+    var cancel = document.getElementById('rankingCancelBtn');
+    var close = document.getElementById('rankingCloseBtn');
+    var cleanup = function(){
+      modal.classList.remove('show');
+      next.onclick = null;
+      cancel.onclick = null;
+      close.onclick = null;
+    };
+    next.onclick = function(){ cleanup(); if(onNext) onNext(); };
+    cancel.onclick = cleanup;
+    close.onclick = cleanup;
+  }
+
   function startRoomRound(){
     if(!NET.room) return;
     if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以开始'); return; }
     if(NET.room.round && NET.room.round.status === 'collecting'){ toast('本局还没结束'); return; }
     if(NET.room.round && !roundAllRevealed(NET.room.round)){ toast('还有玩家未亮牌，等大家亮完再开下一局'); return; }
+    if(NET.room.round && NET.room.round.status === 'done'){
+      showRankingModal(NET.room.round, function(){ sendWS({ type:'start_round' }); });
+      return;
+    }
     sendWS({ type:'start_round' });
+  }
+
+  function showConfirm(title, message, onConfirm){
+    var modal = document.getElementById('confirmModal');
+    document.getElementById('confirmTitle').textContent = title || '提示';
+    document.getElementById('confirmMessage').textContent = message || '';
+    modal.classList.add('show');
+    var ok = document.getElementById('confirmOkBtn');
+    var cancel = document.getElementById('confirmCancelBtn');
+    var close = document.getElementById('confirmCloseBtn');
+    var cleanup = function(){
+      modal.classList.remove('show');
+      ok.onclick = null;
+      cancel.onclick = null;
+      close.onclick = null;
+    };
+    ok.onclick = function(){ cleanup(); if(onConfirm) onConfirm(); };
+    cancel.onclick = cleanup;
+    close.onclick = cleanup;
   }
 
   function leaveRoom(){
     if(!NET.room){ showPage('home'); return; }
-    if(!window.confirm('确定离开房间吗？')) return;
-    var code = NET.room.code;
-    NET.closing = true;
-    if(NET.ws){
-      try{ NET.ws.close(); }catch(e){}
-      NET.ws = null;
-    }
-    NET.room = null;
-    NET.lastRoundNo = 0;
-    NET.lastHandRoundNo = 0;
-    closeHistory();
-    try{ localStorage.removeItem('ds_room'); }catch(e){}
-    authedApi('/api/rooms/' + code + '/leave', { method:'POST', body:{} }).catch(function(){});
-    showPage('home');
+    showConfirm('离开房间', '确定要离开房间吗？当前进度会丢失。', function(){
+      var code = NET.room.code;
+      NET.closing = true;
+      if(NET.ws){
+        try{ NET.ws.close(); }catch(e){}
+        NET.ws = null;
+      }
+      NET.room = null;
+      NET.lastRoundNo = 0;
+      NET.lastHandRoundNo = 0;
+      closeHistory();
+      try{ localStorage.removeItem('ds_room'); }catch(e){}
+      authedApi('/api/rooms/' + code + '/leave', { method:'POST', body:{} }).catch(function(){});
+      showPage('home');
+    });
   }
 
   function copyRoomCode(){
@@ -2636,11 +2694,11 @@
     if(doUpdateBtn) doUpdateBtn.addEventListener('click', doUpdate);
 
     document.getElementById('resetBtn').addEventListener('click', function(){
-      if(window.confirm('确定要清空所有次数记录吗？')){
+      showConfirm('重置记录', '确定要清空所有次数记录吗？', function(){
         counts = defaults();
         saveCounts();
         refreshCountsUI();
-      }
+      });
     });
 
     // 联机相关
@@ -2717,6 +2775,18 @@
     if(closeGameModalBtn) closeGameModalBtn.addEventListener('click', function(){
       document.getElementById('gameModal').classList.remove('show');
     });
+    var rankingModal = document.getElementById('rankingModal');
+    if(rankingModal){
+      rankingModal.addEventListener('click', function(e){
+        if(e.target === rankingModal) rankingModal.classList.remove('show');
+      });
+    }
+    var confirmModal = document.getElementById('confirmModal');
+    if(confirmModal){
+      confirmModal.addEventListener('click', function(e){
+        if(e.target === confirmModal) confirmModal.classList.remove('show');
+      });
+    }
     var gameModal = document.getElementById('gameModal');
     if(gameModal){
       gameModal.addEventListener('click', function(e){
