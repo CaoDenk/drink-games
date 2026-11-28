@@ -410,6 +410,7 @@ export class RoomManager {
       status: 'waiting',
       game,
       loserCount: 1,
+      starterId: null,
       players: new Map(),
       round: null,
       history: [],
@@ -466,6 +467,33 @@ export class RoomManager {
     return room.roundNo >= (player.waitUntilRound || 0);
   }
 
+  ringOrder(room) {
+    return [...room.players.values()]
+      .sort((a, b) => a.joinedAt - b.joinedAt)
+      .map((p) => p.id);
+  }
+
+  advanceTurn(room) {
+    const round = room.round;
+    if (!round || round.status !== 'collecting' || !round.order || round.order.length === 0) return;
+    const needsAction = (id) => {
+      const hand = round.hands[id];
+      if (round.game === 'tenhalf' || round.game === 'blackjack') {
+        return !hand || (!hand.standing && !hand.bust);
+      }
+      return !hand;
+    };
+    for (let step = 1; step <= round.order.length; step++) {
+      const i = (round.turnIndex + step) % round.order.length;
+      const id = round.order[i];
+      const player = room.players.get(id);
+      if (player && player.online && this.isEligible(room, player) && needsAction(id)) {
+        round.turnIndex = i;
+        return;
+      }
+    }
+  }
+
   attach(code, user, socket) {
     const room = this.get(code);
     let player = room.players.get(user.id);
@@ -494,6 +522,7 @@ export class RoomManager {
     this.ensureHostOnline(room);
     this.scheduleCleanup(room);
     this.recomputeRound(room);
+    this.advanceTurn(room);
     this.broadcastState(room);
     return room;
   }
@@ -509,6 +538,7 @@ export class RoomManager {
     player.socket = null;
     player.online = false;
     this.recomputeRound(room);
+    this.advanceTurn(room);
     this.broadcastState(room);
 
     if (room.hostId === userId) {
@@ -534,6 +564,7 @@ export class RoomManager {
     this.userRoom.delete(userId);
     if (room.round && room.round.hands[userId]) delete room.round.hands[userId];
     this.recomputeRound(room);
+    this.advanceTurn(room);
     if (player.socket) {
       try {
         player.socket.close(4003, 'left');
@@ -630,6 +661,17 @@ export class RoomManager {
       at: Date.now(),
       persisted: false
     };
+
+    const ring = this.ringOrder(room).filter((id) => this.isEligible(room, room.players.get(id)));
+    const starter = room.starterId && ring.includes(room.starterId) ? room.starterId : (ring[0] || userId);
+    const startIdx = Math.max(0, ring.indexOf(starter));
+    room.round.order = ring.map((_, i) => ring[(startIdx + i) % ring.length]);
+    let firstTurn = 0;
+    for (let i = 0; i < room.round.order.length; i++) {
+      const p = room.players.get(room.round.order[i]);
+      if (p && p.online && this.isEligible(room, p)) { firstTurn = i; break; }
+    }
+    room.round.turnIndex = firstTurn;
     this.broadcastRound(room);
     return this.publicRound(room.round);
   }
@@ -644,6 +686,9 @@ export class RoomManager {
     const player = room.players.get(userId);
     if (!player) throw httpError(403, '你不在这个房间里');
     if (!this.isEligible(room, player)) throw httpError(409, '你是本局中途加入，请等下一局');
+    if (round.order && round.order.length && round.order[round.turnIndex] !== userId) {
+      throw httpError(409, '还没轮到你，请按顺序来');
+    }
 
     let result;
     if (round.game === 'dice') {
@@ -673,6 +718,7 @@ export class RoomManager {
     };
     evaluateHand(hand, round.game, true);
     round.hands[userId] = hand;
+    if (round.game !== 'tenhalf' && round.game !== 'blackjack') this.advanceTurn(room);
     this.recomputeRound(room);
     this.broadcastRound(room);
     return this.publicRound(round, userId);
@@ -690,6 +736,9 @@ export class RoomManager {
     if (!this.isEligible(room, room.players.get(userId))) {
       throw httpError(409, '你是本局中途加入，请等下一局');
     }
+    if (round.order && round.order.length && round.order[round.turnIndex] !== userId) {
+      throw httpError(409, '还没轮到你，请按顺序来');
+    }
     const hand = round.hands[userId];
     if (!hand) throw httpError(409, '先发牌');
     if (hand.standing || hand.bust) throw httpError(409, '你已经停牌了');
@@ -697,6 +746,7 @@ export class RoomManager {
 
     hand.result.push(round.deck.pop());
     evaluateHand(hand, round.game, false);
+    if (hand.standing || hand.bust) this.advanceTurn(room);
     this.recomputeRound(room);
     this.broadcastRound(room);
     return this.publicRound(round, userId);
@@ -714,10 +764,14 @@ export class RoomManager {
     if (!this.isEligible(room, room.players.get(userId))) {
       throw httpError(409, '你是本局中途加入，请等下一局');
     }
+    if (round.order && round.order.length && round.order[round.turnIndex] !== userId) {
+      throw httpError(409, '还没轮到你，请按顺序来');
+    }
     const hand = round.hands[userId];
     if (!hand) throw httpError(409, '先发牌');
     if (!hand.standing) {
       hand.standing = true;
+      this.advanceTurn(room);
       this.recomputeRound(room);
       this.broadcastRound(room);
     }
@@ -745,10 +799,17 @@ export class RoomManager {
     if (!round || round.status !== 'collecting') return;
     const online = [...room.players.values()].filter((p) => p.online);
     if (online.length === 0) return;
-    const pending = online.filter((p) => {
-      if (!this.isEligible(room, p)) return false;
-      const hand = round.hands[p.id];
-      return !hand || !hand.standing;
+    const needsAction = (id) => {
+      const hand = round.hands[id];
+      if (round.game === 'tenhalf' || round.game === 'blackjack') {
+        return !hand || (!hand.standing && !hand.bust);
+      }
+      return !hand;
+    };
+    const pending = (round.order || online.map((p) => p.id)).filter((id) => {
+      const p = room.players.get(id);
+      if (!p || !p.online || !this.isEligible(room, p)) return false;
+      return needsAction(id);
     });
     if (pending.length === 0) {
       round.status = 'done';
@@ -778,6 +839,27 @@ export class RoomManager {
       round.at
     );
     round.persisted = true;
+
+    const ring = this.ringOrder(room);
+    let nextStarter = null;
+    if (round.loserIds && round.loserIds.length > 0 && round.ranking && round.ranking.length > 0) {
+      const minRank = Math.min(...round.ranking
+        .filter((r) => round.loserIds.includes(r.userId))
+        .map((r) => r.rank));
+      const candidates = round.ranking
+        .filter((r) => round.loserIds.includes(r.userId) && r.rank === minRank)
+        .map((r) => r.userId);
+      for (const id of ring) {
+        if (candidates.includes(id)) { nextStarter = id; break; }
+      }
+    }
+    if (!nextStarter) {
+      const prev = round.order && round.order.length ? round.order[0] : room.hostId;
+      const idx = Math.max(0, ring.indexOf(prev));
+      nextStarter = ring[(idx + 1) % ring.length] || ring[0] || room.hostId;
+    }
+    room.starterId = nextStarter;
+
     room.history.unshift(this.publicRound(round, null, true));
     if (room.history.length > 100) room.history.pop();
   }
@@ -829,6 +911,9 @@ export class RoomManager {
       loserIds: round.loserIds || [],
       loserCount: round.loserCount ?? 1,
       ranking: round.ranking || [],
+      order: (round.order || []).slice(),
+      turnIndex: round.turnIndex ?? null,
+      turnUserId: round.order ? (round.order[round.turnIndex] || null) : null,
       participants,
       hands
     };
@@ -861,6 +946,7 @@ export class RoomManager {
       game: room.game,
       round: this.publicRound(room.round, viewerId),
       roundNo: room.roundNo,
+      starterId: room.starterId,
       loserCount: room.loserCount,
       historyCount: room.history.length,
       maxPlayers: MAX_PLAYERS,

@@ -1570,6 +1570,10 @@
       return;
     }
     var round = NET.room.round;
+    if(round && round.status === 'collecting' && round.turnUserId && NET.user && round.turnUserId !== NET.user.id){
+      toast('还没轮到你，请按顺序来');
+      return;
+    }
     var myId = NET.user && NET.user.id;
     var myHand = null;
     if(round && round.hands && myId){
@@ -1650,6 +1654,13 @@
     if(waiting){
       btn.disabled = true;
       btn.textContent = '等待下一局';
+      return;
+    }
+    var notTurn = collecting && round.turnUserId && NET.user && round.turnUserId !== NET.user.id;
+    if(notTurn){
+      btn.disabled = true;
+      btn.textContent = '等待轮到你';
+      if(standBtn) standBtn.style.display = 'none';
       return;
     }
     if(round && round.status === 'done' && !roundAllRevealed(round)){
@@ -1777,7 +1788,12 @@
 
     var title = document.createElement('div');
     title.className = 'results-title';
-    title.textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game) + ' · ' +
+    var turnName = '';
+    if(round.status === 'collecting' && round.turnUserId){
+      var tp = NET.room.players.find(function(p){ return p.id === round.turnUserId; });
+      if(tp) turnName = ' · 轮到 ' + tp.name;
+    }
+    title.textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game) + turnName + ' · ' +
       (round.status === 'done'
         ? (round.loserCount === 0 ? '已结束 · 不固定输家' : ('已结束 · 输 ' + (round.loserCount || 1) + ' 家'))
         : '进行中');
@@ -1791,6 +1807,20 @@
     var parts = round.participants;
     if(!parts || parts.length === 0){
       parts = NET.room.players.map(function(p){ return { id:p.id, name:p.name }; });
+    }
+    if(round.order && round.order.length){
+      var ordered = [];
+      round.order.forEach(function(id){
+        for(var oi=0;oi<parts.length;oi++){
+          if(parts[oi].id === id){ ordered.push(parts[oi]); break; }
+        }
+      });
+      parts.forEach(function(p){
+        var found = false;
+        for(var oj=0;oj<ordered.length;oj++) if(ordered[oj].id === p.id) found = true;
+        if(!found) ordered.push(p);
+      });
+      parts = ordered;
     }
 
     parts.forEach(function(p){
@@ -2109,6 +2139,10 @@
     var meta = GAME_META[room.game.type] || { name: room.game.type, tip: '' };
     var progress = '本局已发牌 ' + drawn + '/' + online + ' 人，已亮牌 ' + revealed + ' 人' +
       (needReveal ? '，亮完才能开下一局' : '');
+    if(collecting && room.round && room.round.turnUserId){
+      var turnPlayer = room.players.find(function(p){ return p.id === room.round.turnUserId; });
+      if(turnPlayer) progress = '轮到 ' + turnPlayer.name + ' · ' + progress;
+    }
     var judged = isJudgedGame(room.game.type);
     var loserCountVal = (room.loserCount == null ? 1 : room.loserCount);
     var loserHint = !judged ? '程序不判输赢' : (loserCountVal === 0 ? '不固定输家，自己决定谁喝' : ('输 ' + loserCountVal + ' 家'));
