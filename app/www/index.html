@@ -755,7 +755,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 33;
+  var APP_VERSION_CODE = 34;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1479,6 +1479,7 @@
     busy: false,
     lastRoundNo: 0,
     lastHandRoundNo: 0,
+    lastRenderedHandKey: '',
     reconnectTimer: null
   };
 
@@ -1969,11 +1970,15 @@
       document.getElementById('pokerStageHint').textContent = '选牌后点出牌，或点不出';
       document.getElementById('pokerFootHint').textContent = '牌型：单张/对子/三张/顺子/连对/三带一/三带二/四带二/炸弹；先出完者赢';
       showPage('poker-game');
+      var pdkKey = 'pdk:' + round.no + ':' + (myHand && myHand.result ? myHand.result.length : 'none');
+      if(pdkKey !== NET.lastRenderedHandKey){
+        if(myHand && myHand.result){ renderPoker(myHand.result, true); }
+        else{ renderPokerBacks(13); }
+        NET.lastRenderedHandKey = pdkKey;
+      }
       if(myHand && myHand.result){
-        renderPoker(myHand.result, true);
         document.getElementById('pokerTotal').innerHTML = '<span>剩 ' + (myHand.cardCount || myHand.result.length) + ' 张</span>';
       }else{
-        renderPokerBacks(13);
         document.getElementById('pokerTotal').textContent = '';
       }
       document.getElementById('pokerCount').textContent = '第 ' + round.no + ' 局';
@@ -2013,7 +2018,11 @@
       showPage('poker-game');
 
       var initial = round.game === 'tenhalf' ? 1 : (round.game === 'blackjack' ? 2 : round.count);
-      if(myHand && myHand.result){ renderPoker(myHand.result); }else{ renderPokerBacks(initial); }
+      var handKey = round.no + ':' + (myHand && myHand.result ? myHand.result.length : 'none');
+      if(handKey !== NET.lastRenderedHandKey){
+        if(myHand && myHand.result){ renderPoker(myHand.result); }else{ renderPokerBacks(initial); }
+        NET.lastRenderedHandKey = handKey;
+      }
 
       var total = document.getElementById('pokerTotal');
       if(myHand && myHand.result){
