@@ -152,6 +152,12 @@
     box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;
   }
   .subtitle{color:var(--muted);font-size:14px;margin:10px 0 26px;}
+  .top-icon{
+    width:38px;height:38px;flex:0 0 38px;border-radius:12px;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);
+    color:#fff;font-size:18px;display:grid;place-items:center;cursor:pointer;
+  }
+  .top-icon:active{background:rgba(255,211,106,.2);border-color:rgba(255,211,106,.5);}
   .count-badge{
     margin-left:auto;white-space:nowrap;
     background:linear-gradient(135deg,var(--gold),var(--gold2));
@@ -561,6 +567,7 @@
       <h2 id="pokerTitle">扑克 · 5张</h2>
       <div class="topbar-room" id="pokerRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="pokerCount">第 0 局</div>
+      <button class="top-icon" id="pokerHistoryBtn" title="历史记录">📜</button>
     </div>
     <div class="turn-banner" id="pokerTurnBanner" style="display:none;"></div>
     <div class="stage">
@@ -570,7 +577,6 @@
       <div class="pdk-trick" id="pdkTrick"></div>
     </div>
     <div class="round-results" id="pokerResults"></div>
-    <button class="history-link" id="pokerHistoryBtn">查看历史记录</button>
     <button class="history-link" id="pokerSwitchGameBtn" style="display:none;">切换游戏</button>
     <div class="card-action-row">
       <button class="start-btn" id="pokerStartBtn">发 牌</button>
@@ -589,6 +595,7 @@
       <h2 id="diceTitle">骰子 · 3颗</h2>
       <div class="topbar-room" id="diceRoomCode" style="display:none;">------</div>
       <div class="count-badge" id="diceCount">第 0 局</div>
+      <button class="top-icon" id="diceHistoryBtn" title="历史记录">📜</button>
     </div>
     <div class="turn-banner" id="diceTurnBanner" style="display:none;"></div>
     <div class="dice-stage">
@@ -597,7 +604,6 @@
       <div class="dice-total" id="diceTotal">合计 — 点</div>
     </div>
     <div class="round-results" id="diceResults"></div>
-    <button class="history-link" id="diceHistoryBtn">查看历史记录</button>
     <button class="history-link" id="diceSwitchGameBtn" style="display:none;">切换游戏</button>
     <button class="reveal-btn" id="diceRevealBtn" style="display:none;">亮 骰 给 所 有 人 看</button>
     <button class="start-btn" id="diceStartBtn">摇 一 摇</button>
@@ -642,6 +648,7 @@
       <button class="back-btn" id="leaveRoomBtn">‹</button>
       <h2>房间</h2>
       <div class="count-badge" id="roomCodeBadge">------</div>
+      <button class="top-icon" id="historyBtn" title="历史记录">📜</button>
     </div>
 
     <div class="room-code-card">
@@ -649,7 +656,6 @@
       <div class="room-code" id="roomCodeText">------</div>
       <div class="room-code-actions">
         <button class="reset-btn" id="copyCodeBtn">复制房间号</button>
-        <button class="reset-btn" id="historyBtn">历史记录</button>
       </div>
     </div>
 
@@ -768,7 +774,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 35;
+  var APP_VERSION_CODE = 36;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
