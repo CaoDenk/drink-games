@@ -1,0 +1,16 @@
+{
+  "name": "drink-games-app",
+  "version": "2.6.0",
+  "private": true,
+  "description": "酒局摇一摇 · drink-games 客户端（Capacitor + Android）",
+  "scripts": {
+    "add:android": "cap add android",
+    "sync": "cap sync android",
+    "open:android": "cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0"
+  }
+}

@@ -1,0 +1,2422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<title>酒局摇一摇</title>
+<style>
+  :root{
+    --bg1:#1a0f2e; --bg2:#2b1238; --bg3:#3a1626;
+    --gold:#ffd36a; --gold2:#ff9f43;
+    --card-bg:rgba(255,255,255,.07);
+    --card-border:rgba(255,211,106,.22);
+    --text:#ffffff; --muted:rgba(255,255,255,.58);
+    --red:#e63946; --ink:#1d1b2e;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;min-height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 48%,var(--bg3) 100%);
+    background-attachment:fixed;
+    overflow-x:hidden;
+    -webkit-user-select:none;user-select:none;
+  }
+  #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;}
+  .page{
+    display:none;flex-direction:column;
+    min-height:100vh;min-height:100dvh;
+    padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));
+    animation:fadeIn .28s ease both;
+  }
+  .page.active{display:flex;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- 首页 ---------- */
+  .hero{text-align:center;padding:38px 0 34px;}
+  .hero-icon{font-size:52px;line-height:1;filter:drop-shadow(0 6px 12px rgba(255,159,67,.35));}
+  .hero h1{
+    font-size:36px;font-weight:900;letter-spacing:2px;margin:14px 0 8px;
+    background:linear-gradient(100deg,#ffd36a,#ff9f43);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .hero p{margin:0;color:var(--muted);font-size:14px;letter-spacing:1px;}
+  .option-card{
+    display:flex;align-items:center;gap:16px;width:100%;
+    padding:20px 18px;margin-bottom:16px;
+    border-radius:22px;background:var(--card-bg);
+    border:1px solid var(--card-border);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    transition:transform .16s,background .16s;cursor:pointer;
+  }
+  .option-card:active{transform:scale(.975);background:rgba(255,211,106,.14);}
+  .home-section-title{font-size:13px;color:var(--muted);margin:18px 0 8px;letter-spacing:1px;}
+  .game-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .game-card{
+    display:flex;align-items:center;gap:8px;padding:12px;border-radius:16px;
+    background:var(--card-bg);border:1px solid var(--card-border);
+    color:#fff;font-size:14px;font-weight:800;cursor:pointer;
+  }
+  .game-card:active{transform:scale(.97);background:rgba(255,211,106,.14);}
+  .game-card span{font-size:20px;}
+  .pick-card.selected{background:rgba(255,211,106,.18);border-color:rgba(255,211,106,.6);}
+  .offline-seat{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);}
+  .offline-seat:first-of-type{border-top:none;}
+  .offline-name{font-size:13px;font-weight:800;flex:0 0 68px;}
+  .offline-value{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center;font-size:12px;color:rgba(255,255,255,.78);}
+  .option-icon{
+    width:66px;height:66px;flex:0 0 66px;border-radius:19px;
+    display:grid;place-items:center;font-size:36px;
+    background:linear-gradient(135deg,rgba(255,211,106,.28),rgba(255,159,67,.10));
+    border:1px solid rgba(255,211,106,.2);
+  }
+  .option-title{font-size:21px;font-weight:800;}
+  .option-desc{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.45;}
+  .option-arrow{margin-left:auto;color:var(--gold);font-size:22px;padding-left:6px;}
+  .home-footer{
+    margin-top:auto;padding-top:28px;
+    display:flex;align-items:center;justify-content:center;gap:14px;
+    color:var(--muted);font-size:13px;
+  }
+  .home-footer b{color:var(--gold);font-size:16px;}
+  .reset-btn{
+    background:rgba(255,255,255,.08);color:var(--muted);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer;
+  }
+  .reset-btn:active{background:rgba(255,255,255,.16);}
+
+  /* ---------- 顶部栏 ---------- */
+  .topbar{display:flex;align-items:center;gap:12px;min-height:46px;}
+  .back-btn{
+    width:42px;height:42px;flex:0 0 42px;border-radius:13px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+    color:#fff;font-size:22px;display:grid;place-items:center;cursor:pointer;
+  }
+  .back-btn:active{background:rgba(255,255,255,.17);}
+  .topbar h2{font-size:21px;margin:0;font-weight:800;letter-spacing:.5px;}
+  .subtitle{color:var(--muted);font-size:14px;margin:10px 0 26px;}
+  .count-badge{
+    margin-left:auto;white-space:nowrap;
+    background:linear-gradient(135deg,var(--gold),var(--gold2));
+    color:#2a1600;font-weight:900;font-size:13px;
+    padding:9px 15px;border-radius:999px;
+    box-shadow:0 4px 14px rgba(255,159,67,.28);
+  }
+
+  /* ---------- 选择网格 ---------- */
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+  .grid.dice-grid{grid-template-columns:repeat(3,1fr);}
+  .pick-card{
+    min-height:132px;border-radius:20px;
+    background:var(--card-bg);border:1px solid var(--card-border);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    transition:transform .16s,background .16s;cursor:pointer;
+  }
+  .pick-card:active{transform:scale(.94);background:rgba(255,211,106,.16);}
+  .pick-num{font-size:46px;font-weight:900;line-height:1;color:var(--gold);}
+  .pick-label{font-size:13px;color:rgba(255,255,255,.8);}
+  .pick-count{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;}
+
+  /* ---------- 游戏区 ---------- */
+  .stage{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:280px;padding:16px 0;
+  }
+  .stage-hint-top{color:var(--muted);font-size:13px;margin-bottom:10px;}
+  .cards-row{
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;width:100%;
+  }
+  .poker-card{
+    perspective:700px;
+    width:clamp(50px,16vw,78px);
+    height:clamp(74px,23.5vw,112px);
+  }
+  .cards-row[data-n="1"] .poker-card{width:98px;height:142px;}
+  .cards-row[data-n="2"] .poker-card{width:86px;height:124px;}
+  .cards-row[data-n="3"] .poker-card{width:76px;height:110px;}
+  .card-inner{
+    position:relative;width:100%;height:100%;
+    transform-style:preserve-3d;
+    -webkit-transform-style:preserve-3d;
+    transform:rotateY(180deg);
+    transition:transform .58s cubic-bezier(.2,.85,.3,1);
+  }
+  .poker-card.flipped .card-inner{transform:rotateY(0);}
+  .card-face{
+    position:absolute;inset:0;border-radius:10px;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    box-shadow:0 8px 20px rgba(0,0,0,.38);
+  }
+  .card-front{
+    background:#fff;color:var(--ink);
+    padding:6px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  }
+  .card-front.red{color:var(--red);}
+  .corner{display:flex;flex-direction:column;align-items:center;line-height:1.05;font-weight:800;}
+  .corner span:first-child{font-size:clamp(11px,3.4vw,16px);}
+  .corner span:last-child{font-size:clamp(10px,3vw,14px);}
+  .corner-bottom{transform:rotate(180deg);}
+  .suit-big{font-size:clamp(24px,8vw,40px);line-height:1;opacity:.92;}
+  .card-back{
+    transform:rotateY(180deg);
+    background:
+      radial-gradient(circle at 50% 50%,rgba(255,255,255,.16) 0 30%,transparent 31%),
+      repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 6px,transparent 6px 12px),
+      linear-gradient(135deg,#6a2cce,#c1277f);
+    border:2px solid rgba(255,255,255,.45);
+    display:grid;place-items:center;
+  }
+  .back-mark{font-size:clamp(20px,7vw,34px);color:rgba(255,255,255,.9);}
+
+  /* 骰子 */
+  .dice-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 0;}
+  .dice-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;min-height:100px;}
+  .die{
+    width:74px;height:74px;background:#fff;border-radius:15px;padding:9px;
+    display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;
+    box-shadow:0 8px 20px rgba(0,0,0,.35);
+  }
+  .die.placeholder{display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center;font-size:32px;font-weight:900;color:#c7c7d1;}
+  .pip-cell{display:grid;place-items:center;}
+  .pip{width:12px;height:12px;border-radius:50%;background:var(--ink);}
+  @keyframes shake{
+    0%{transform:rotate(0) translateY(0)}
+    25%{transform:rotate(-13deg) translateY(-9px)}
+    50%{transform:rotate(11deg) translateY(5px)}
+    75%{transform:rotate(-8deg) translateY(-4px)}
+    100%{transform:rotate(0) translateY(0)}
+  }
+  .die.rolling{animation:shake .42s ease-in-out infinite;}
+  .die:nth-child(2n).rolling{animation-delay:.06s;}
+  .die:nth-child(3n).rolling{animation-delay:.12s;}
+  .dice-total{
+    margin-top:20px;color:var(--muted);font-size:16px;
+  }
+  .dice-total b{color:var(--gold);font-size:22px;}
+
+  .start-btn{
+    display:block;width:100%;max-width:300px;margin:10px auto 0;
+    padding:18px;border:none;border-radius:18px;
+    background:linear-gradient(135deg,var(--gold),var(--gold2));
+    color:#2a1600;font-size:20px;font-weight:900;letter-spacing:3px;
+    box-shadow:0 10px 26px rgba(255,159,67,.3);cursor:pointer;
+    transition:transform .12s,box-shadow .12s;
+  }
+  .start-btn:active{transform:translateY(2px);box-shadow:0 5px 14px rgba(255,159,67,.25);}
+  .foot-hint{text-align:center;color:var(--muted);font-size:12px;margin-top:14px;line-height:1.6;}
+
+  /* ---------- 联机 ---------- */
+  .profile-card{
+    display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:18px;
+    border-radius:20px;background:var(--card-bg);border:1px solid var(--card-border);
+  }
+  .avatar{
+    width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;
+    font-size:24px;font-weight:900;color:#2a1600;
+    background:linear-gradient(135deg,var(--gold),var(--gold2));
+  }
+  .profile-name{font-size:18px;font-weight:800;}
+  .profile-id{font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:.5px;}
+  .field-label{font-size:13px;color:var(--muted);margin:18px 0 8px;}
+  .input-row{display:flex;gap:10px;align-items:center;}
+  .text-input{
+    flex:1;min-width:0;padding:14px 16px;border-radius:14px;
+    border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);
+    color:#fff;font-size:16px;outline:none;
+  }
+  .text-input::placeholder{color:rgba(255,255,255,.35);}
+  .text-input:focus{border-color:rgba(255,211,106,.6);}
+  .code-input{letter-spacing:6px;font-weight:800;text-align:center;}
+  .mini-btn{
+    flex:0 0 auto;padding:14px 18px;border-radius:14px;border:none;
+    background:linear-gradient(135deg,var(--gold),var(--gold2));
+    color:#2a1600;font-weight:900;font-size:15px;cursor:pointer;
+  }
+  .mini-btn:active{transform:scale(.96);}
+  .divider{
+    display:flex;align-items:center;gap:12px;color:var(--muted);
+    font-size:12px;margin:22px 0 14px;
+  }
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.12);}
+  .room-code-card{
+    padding:18px;margin-bottom:18px;border-radius:20px;text-align:center;
+    background:linear-gradient(135deg,rgba(255,211,106,.16),rgba(255,159,67,.06));
+    border:1px solid var(--card-border);
+  }
+  .room-code-label{font-size:12px;color:var(--muted);letter-spacing:2px;}
+  .room-code{
+    font-size:40px;font-weight:900;letter-spacing:10px;line-height:1.3;
+    color:var(--gold);padding-left:10px;
+  }
+  .room-code-card .reset-btn{margin-top:8px;}
+  .players-head{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:8px;}
+  .player-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;}
+  .player-row{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+  }
+  .player-row.offline{opacity:.45;}
+  .player-avatar{
+    width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;
+    font-size:15px;font-weight:900;color:#2a1600;
+    background:linear-gradient(135deg,#ffd36a,#ff9f43);
+  }
+  .player-name{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .player-tags{margin-left:auto;display:flex;gap:6px;align-items:center;}
+  .tag{
+    font-size:10px;padding:3px 8px;border-radius:999px;
+    background:rgba(255,211,106,.18);color:var(--gold);border:1px solid rgba(255,211,106,.25);
+  }
+  .tag.me{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);border-color:rgba(255,255,255,.15);}
+  .seg{
+    display:flex;gap:8px;padding:5px;border-radius:14px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  }
+  .seg button{
+    flex:1;padding:11px;border:none;border-radius:10px;background:transparent;
+    color:var(--muted);font-size:15px;font-weight:800;cursor:pointer;
+  }
+  .seg button.active{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .chip{
+    padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.06);color:#fff;font-size:14px;cursor:pointer;
+  }
+  .chip.active{background:rgba(255,211,106,.2);border-color:rgba(255,211,106,.6);color:var(--gold);font-weight:800;}
+  .chip:disabled,.seg button:disabled{opacity:.5;}
+  .start-btn:disabled{opacity:.55;}
+  .room-hint{margin-top:12px;}
+
+  /* ---------- 多玩法 ---------- */
+  .seg.game-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .seg.game-grid button{flex:none;padding:10px 4px;font-size:14px;}
+  .game-tip{font-size:12px;color:var(--muted);margin-top:8px;text-align:center;min-height:18px;line-height:1.5;}
+  .switch-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .switch-grid button{
+    padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.06);color:#fff;font-weight:800;font-size:15px;cursor:pointer;
+  }
+  .switch-grid button.active{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;border-color:transparent;}
+  .hand-total{min-height:26px;margin-top:10px;text-align:center;font-size:16px;font-weight:800;color:var(--gold);}
+  .hand-total .bust{color:#ff8a8a;}
+  .hand-total .sub{font-size:12px;color:var(--muted);font-weight:600;margin-left:6px;}
+  .card-action-row{display:flex;gap:10px;width:100%;max-width:420px;margin:0 auto;}
+  .card-action-row .start-btn{flex:1;max-width:none;margin:0;}
+  .start-btn.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:none;}
+  .result-label{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,211,106,.16);color:var(--gold);border:1px solid rgba(255,211,106,.3);}
+  .result-label.bust{background:rgba(230,57,70,.2);color:#ff9a9a;border-color:rgba(230,57,70,.4);}
+  .winner-tag{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(80,220,130,.16);color:#9ef0b0;border:1px solid rgba(80,220,130,.35);}
+  .rank-tag{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,211,106,.18);color:var(--gold);border:1px solid rgba(255,211,106,.3);}
+  .tag.wait{background:rgba(255,255,255,.1);color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.2);}
+  .result-row.winner .result-name{color:#9ef0b0;}
+
+  /* ---------- 本局结果 ---------- */
+  .round-results{
+    display:none;margin:14px 0 4px;padding:12px 14px;border-radius:16px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  }
+  .round-results.show{display:block;}
+  .results-title{font-size:12px;color:var(--muted);letter-spacing:1px;text-align:center;margin-bottom:8px;}
+  .result-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);}
+  .result-row:first-of-type{border-top:none;}
+  .result-row.pending{opacity:.45;}
+  .result-row.loser .result-name{color:#ff8a8a;}
+  .result-name{font-size:13px;font-weight:700;flex:0 0 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .result-value{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center;font-size:12px;color:rgba(255,255,255,.78);}
+  .mini-card{padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.1);font-weight:800;font-size:12px;}
+  .mini-card.red{color:#ff7b7b;}
+  .loser-tag{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(230,57,70,.2);color:#ff9a9a;border:1px solid rgba(230,57,70,.4);}
+  .results-note{text-align:center;font-size:11px;color:var(--muted);margin-top:8px;}
+
+
+  /* ---------- 历史记录 ---------- */
+  .room-code-actions{display:flex;gap:8px;justify-content:center;margin-top:8px;}
+  .history-link{
+    display:block;margin:10px auto 0;padding:6px 10px;background:none;border:none;
+    color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;
+  }
+  .modal{
+    position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;
+    align-items:flex-end;justify-content:center;z-index:100;
+  }
+  .modal.show{display:flex;}
+  .modal-card{
+    width:100%;max-width:540px;max-height:82vh;display:flex;flex-direction:column;
+    background:#241633;border-radius:22px 22px 0 0;border:1px solid rgba(255,211,106,.22);
+    animation:slideUp .24s ease both;
+  }
+  @keyframes slideUp{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+  .modal-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.08);
+  }
+  .modal-head h3{margin:0;font-size:18px;}
+  .modal-close{
+    width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;
+    background:rgba(255,255,255,.08);color:#fff;font-size:20px;line-height:1;
+  }
+  .modal-body{padding:14px 18px max(18px,env(safe-area-inset-bottom));overflow-y:auto;}
+  .history-round{
+    padding:12px 14px;margin-bottom:10px;border-radius:14px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+  }
+  .history-head{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .history-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;}
+  .history-name{flex:0 0 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .history-value{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;color:rgba(255,255,255,.78);}
+  .history-empty{text-align:center;color:var(--muted);font-size:14px;padding:34px 0;}
+
+  #toast{
+    position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));
+    transform:translate(-50%,20px);background:rgba(20,12,30,.94);color:#fff;
+    padding:12px 18px;border-radius:999px;font-size:14px;max-width:86vw;text-align:center;
+    border:1px solid rgba(255,211,106,.3);opacity:0;pointer-events:none;
+    transition:all .22s;z-index:99;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 首页 -->
+  <section id="page-home" class="page active">
+    <div class="hero">
+      <div class="hero-icon">🍻</div>
+      <h1>酒局摇一摇</h1>
+      <p>开视频 · 比手气 · 谁输谁喝</p>
+    </div>
+    <div class="option-card" id="onlineEntry">
+      <div class="option-icon">🌐</div>
+      <div>
+        <div class="option-title">联网</div>
+        <div class="option-desc">创建房间，或输入房间号加入好友</div>
+      </div>
+      <div class="option-arrow">›</div>
+    </div>
+    <div class="option-card" id="offlineEntry">
+      <div class="option-icon">🎯</div>
+      <div>
+        <div class="option-title">不联网</div>
+        <div class="option-desc">线下没带牌？一台手机发牌，大家围着比</div>
+      </div>
+      <div class="option-arrow">›</div>
+    </div>
+    <div class="home-footer">
+      <span>累计已玩 <b id="totalCount">0</b> 局</span>
+      <button class="reset-btn" id="resetBtn">重置记录</button>
+    </div>
+  </section>
+
+  <!-- 扑克张数选择 -->
+  <section id="page-poker-setup" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="home">‹</button>
+      <h2>扑克牌</h2>
+    </div>
+    <p class="subtitle">选择每次发的张数</p>
+    <div class="grid">
+      <div class="pick-card" data-poker="5"><div class="pick-num">5</div><div class="pick-label">五张</div><div class="pick-count" data-count="poker5">已玩 0 次</div></div>
+      <div class="pick-card" data-poker="3"><div class="pick-num">3</div><div class="pick-label">三张</div><div class="pick-count" data-count="poker3">已玩 0 次</div></div>
+      <div class="pick-card" data-poker="2"><div class="pick-num">2</div><div class="pick-label">两张</div><div class="pick-count" data-count="poker2">已玩 0 次</div></div>
+      <div class="pick-card" data-poker="1"><div class="pick-num">1</div><div class="pick-label">一张</div><div class="pick-count" data-count="poker1">已玩 0 次</div></div>
+    </div>
+  </section>
+
+  <!-- 骰子个数选择 -->
+  <section id="page-dice-setup" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="home">‹</button>
+      <h2>骰子</h2>
+    </div>
+    <p class="subtitle">选择每次摇的骰子个数（1-6）</p>
+    <div class="grid dice-grid">
+      <div class="pick-card" data-dice="1"><div class="pick-num">1</div><div class="pick-label">一颗</div><div class="pick-count" data-count="dice1">已玩 0 次</div></div>
+      <div class="pick-card" data-dice="2"><div class="pick-num">2</div><div class="pick-label">两颗</div><div class="pick-count" data-count="dice2">已玩 0 次</div></div>
+      <div class="pick-card" data-dice="3"><div class="pick-num">3</div><div class="pick-label">三颗</div><div class="pick-count" data-count="dice3">已玩 0 次</div></div>
+      <div class="pick-card" data-dice="4"><div class="pick-num">4</div><div class="pick-label">四颗</div><div class="pick-count" data-count="dice4">已玩 0 次</div></div>
+      <div class="pick-card" data-dice="5"><div class="pick-num">5</div><div class="pick-label">五颗</div><div class="pick-count" data-count="dice5">已玩 0 次</div></div>
+      <div class="pick-card" data-dice="6"><div class="pick-num">6</div><div class="pick-label">六颗</div><div class="pick-count" data-count="dice6">已玩 0 次</div></div>
+    </div>
+  </section>
+
+  <!-- 单人练习选择 -->
+  <section id="page-practice-setup" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="home">‹</button>
+      <h2>不联网 · 线下发牌</h2>
+    </div>
+    <p class="subtitle">没带牌也没关系，一台手机轮流发，大家围着比</p>
+    <div class="grid">
+      <div class="pick-card" data-practice="niuniu"><div class="pick-num">牛</div><div class="pick-label">斗牛</div></div>
+      <div class="pick-card" data-practice="tenhalf"><div class="pick-num">10½</div><div class="pick-label">10点半</div></div>
+      <div class="pick-card" data-practice="blackjack"><div class="pick-num">21</div><div class="pick-label">21点</div></div>
+      <div class="pick-card" data-practice="zhajinhua"><div class="pick-num">炸</div><div class="pick-label">炸金花</div></div>
+      <div class="pick-card" data-practice="sangong"><div class="pick-num">公</div><div class="pick-label">三公</div></div>
+      <div class="pick-card" data-practice="suoha"><div class="pick-num">梭</div><div class="pick-label">梭哈</div></div>
+      <div class="pick-card" data-practice="poker"><div class="pick-num">♠</div><div class="pick-label">自由扑克</div></div>
+      <div class="pick-card" data-practice="dice"><div class="pick-num">⚄</div><div class="pick-label">自由骰子</div></div>
+    </div>
+    <div class="field-label">玩家人数</div>
+    <div class="chips" id="offlinePlayerChips"></div>
+    <div id="offlineLoserSection">
+      <div class="field-label">输家数量</div>
+      <div class="chips" id="offlineLoserChips"></div>
+    </div>
+    <button class="start-btn" id="startOfflineBtn">开 始 发 牌</button>
+    <div class="foot-hint" id="offlineSetupHint">选好玩法和人数，点开始发牌</div>
+  </section>
+
+  <!-- 线下发牌游戏 -->
+  <section id="page-offline-game" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="practice-setup">‹</button>
+      <h2 id="offlineTitle">线下发牌</h2>
+      <div class="count-badge" id="offlineRoundBadge">线下</div>
+    </div>
+    <div class="round-results show" id="offlineSeats"></div>
+    <button class="start-btn" id="offlineRedealBtn">重 新 发 牌</button>
+    <div class="foot-hint" id="offlineFootHint">大家看屏幕比牌，程序不联网</div>
+  </section>
+
+  <!-- 扑克游戏 -->
+  <section id="page-poker-game" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="poker-setup">‹</button>
+      <h2 id="pokerTitle">扑克 · 5张</h2>
+      <div class="count-badge" id="pokerCount">第 0 局</div>
+    </div>
+    <div class="stage">
+      <div class="stage-hint-top" id="pokerStageHint">点击下方按钮随机发牌</div>
+      <div class="cards-row" id="cardsRow" data-n="5"></div>
+      <div class="hand-total" id="pokerTotal"></div>
+    </div>
+    <div class="round-results" id="pokerResults"></div>
+    <button class="history-link" id="pokerHistoryBtn">查看历史记录</button>
+    <button class="history-link" id="pokerSwitchGameBtn" style="display:none;">切换游戏</button>
+    <div class="card-action-row">
+      <button class="start-btn" id="pokerStartBtn">发 牌</button>
+      <button class="start-btn ghost" id="pokerStandBtn" style="display:none;">停 牌</button>
+    </div>
+    <button class="history-link" id="pokerRevealBtn" style="display:none;">亮 牌给所有人看</button>
+    <div class="foot-hint" id="pokerFootHint">每次发牌均从 52 张牌中随机抽取，不重复</div>
+  </section>
+
+  <!-- 骰子游戏 -->
+  <section id="page-dice-game" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="dice-setup">‹</button>
+      <h2 id="diceTitle">骰子 · 3颗</h2>
+      <div class="count-badge" id="diceCount">第 0 局</div>
+    </div>
+    <div class="dice-stage">
+      <div class="stage-hint-top">点击下方按钮摇骰子</div>
+      <div class="dice-row" id="diceRow"></div>
+      <div class="dice-total" id="diceTotal">合计 — 点</div>
+    </div>
+    <div class="round-results" id="diceResults"></div>
+    <button class="history-link" id="diceHistoryBtn">查看历史记录</button>
+    <button class="history-link" id="diceSwitchGameBtn" style="display:none;">切换游戏</button>
+    <button class="history-link" id="diceRevealBtn" style="display:none;">亮 骰给所有人看</button>
+    <button class="start-btn" id="diceStartBtn">摇 一 摇</button>
+    <div class="foot-hint">每人摇一次比点数，点数小的一方喝酒 🍺</div>
+  </section>
+
+  <!-- 联机大厅 -->
+  <section id="page-online" class="page">
+    <div class="topbar">
+      <button class="back-btn" data-go="home">‹</button>
+      <h2>联机房间</h2>
+    </div>
+    <div class="profile-card">
+      <div class="avatar" id="profileAvatar">游</div>
+      <div>
+        <div class="profile-name" id="profileName">游客</div>
+        <div class="profile-id" id="profileId">首次进入会自动创建身份</div>
+      </div>
+    </div>
+
+    <div class="field-label">我的昵称</div>
+    <div class="input-row">
+      <input class="text-input" id="nickInput" maxlength="16" placeholder="给自己起个名字">
+      <button class="mini-btn" id="saveNickBtn">保存</button>
+    </div>
+
+    <div class="field-label">创建房间</div>
+    <button class="start-btn" id="createRoomBtn" style="max-width:none;margin-top:0;">创 建 房 间</button>
+    <div class="foot-hint">先创建房间，进房间后房主再选游戏，之后随时可以换</div>
+
+    <div class="divider">或加入好友的房间</div>
+    <div class="input-row">
+      <input class="text-input code-input" id="joinCodeInput" inputmode="numeric" maxlength="6" placeholder="6 位房间号">
+      <button class="mini-btn" id="joinRoomBtn">加入</button>
+    </div>
+    <div class="foot-hint" id="onlineHint">创建后把房间号发给朋友，最多 8 人</div>
+  </section>
+
+  <!-- 房间 -->
+  <section id="page-room" class="page">
+    <div class="topbar">
+      <button class="back-btn" id="leaveRoomBtn">‹</button>
+      <h2>房间</h2>
+      <div class="count-badge" id="roomCodeBadge">------</div>
+    </div>
+
+    <div class="room-code-card">
+      <div class="room-code-label">房 间 号</div>
+      <div class="room-code" id="roomCodeText">------</div>
+      <div class="room-code-actions">
+        <button class="reset-btn" id="copyCodeBtn">复制房间号</button>
+        <button class="reset-btn" id="historyBtn">历史记录</button>
+      </div>
+    </div>
+
+    <div class="players-head">
+      <span>玩家</span>
+      <span id="playersCount">0/8</span>
+    </div>
+    <div class="player-list" id="playerList"></div>
+
+    <div class="field-label">内置游戏（服务器判输赢）</div>
+    <div class="seg game-grid game-type-grid" id="gameTypeSeg">
+      <button data-type="niuniu">斗牛</button>
+      <button data-type="tenhalf">10点半</button>
+      <button data-type="blackjack">21点</button>
+      <button data-type="zhajinhua">炸金花</button>
+      <button data-type="sangong">三公</button>
+      <button data-type="suoha">梭哈</button>
+    </div>
+    <div id="loserCountSection">
+      <div class="field-label">输家数量（喝酒人数）</div>
+      <div class="chips" id="loserCountChips"></div>
+    </div>
+
+    <div class="field-label">自由扑克 / 自由骰子（程序不判输赢）</div>
+    <div class="seg game-grid game-type-grid" id="customGameSeg">
+      <button data-type="poker" class="active">自由扑克</button>
+      <button data-type="dice">自由骰子</button>
+    </div>
+    <div class="chips" id="countChips"></div>
+    <div class="input-row" id="customCountRow" style="display:none;margin-top:10px;">
+      <input class="text-input" id="customCountInput" type="number" min="1" max="20" placeholder="自定义数量">
+      <button class="mini-btn" id="customCountBtn">设置</button>
+    </div>
+    <div class="game-tip" id="gameTip"></div>
+
+    <button class="start-btn" id="roomStartBtn">开 始 游 戏</button>
+    <div class="foot-hint room-hint" id="roomHint">房主选择玩法和数量后开始，所有人看到同一结果</div>
+  </section>
+
+</div>
+
+<div class="modal" id="gameModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>切换游戏</h3>
+      <button class="modal-close" id="closeGameModalBtn">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-label">内置游戏（服务器判输赢）</div>
+      <div class="switch-grid" id="switchBuiltinGrid"></div>
+      <div class="field-label" style="margin-top:16px;">自由扑克 / 自由骰子（程序不判输赢）</div>
+      <div class="switch-grid" id="switchCustomGrid"></div>
+      <div class="game-tip">切换后下一局生效，房主专用</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>历史记录</h3>
+      <button class="modal-close" id="closeHistoryBtn">×</button>
+    </div>
+    <div class="modal-body" id="historyBody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'drink_shake_counts_v1';
+  var KEYS = ['total','poker5','poker3','poker2','poker1','dice1','dice2','dice3','dice4','dice5','dice6','niuniu','tenhalf','blackjack'];
+  var GAME_META = {
+    niuniu: { name:'斗牛', count:5, unit:'张', tip:'每人5张，自动比牛；牌型最大赢，最小喝酒' },
+    tenhalf: { name:'10点半', count:1, unit:'张', tip:'JQK算半点，A算1点；超过10点半爆点，可要牌/停牌' },
+    blackjack: { name:'21点', count:2, unit:'张', tip:'A算1或11；超过21点爆点，可要牌/停牌' },
+    zhajinhua: { name:'炸金花', count:3, unit:'张', tip:'3张比牌：豹子>同花顺>金花>顺子>对子>单张' },
+    sangong: { name:'三公', count:3, unit:'张', tip:'JQK/10算0点，比公数；三公最大，小的喝酒' },
+    suoha: { name:'梭哈', count:5, unit:'张', tip:'5张比牌：同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌' },
+    poker: { name:'自由扑克', count:5, unit:'张', tip:'自定义张数（1-20），可亮牌，程序不判输赢' },
+    dice: { name:'自由骰子', count:3, unit:'颗', tip:'自定义颗数（1-20），可亮骰，程序不判输赢' }
+  };
+  var counts = loadCounts();
+  var currentPoker = 5;
+  var currentDice = 3;
+  var currentCardGame = 'poker';
+  var isPractice = false;
+  var practiceGame = 'poker';
+  var offlinePlayers = 2;
+  var offlineLoserCount = 1;
+  var preferredGame = null;
+  var localHand = null;
+  var localDeck = [];
+  var busy = false;
+
+  function isJudgedGame(game){
+    return ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha'].indexOf(game) >= 0;
+  }
+
+  function roundAllRevealed(round){
+    if(!round || round.status !== 'done') return false;
+    if(!isJudgedGame(round.game)) return true;
+    var hands = round.hands || [];
+    return hands.length === 0 || hands.every(function(h){ return !!h.revealed; });
+  }
+
+  function gameName(type){
+    return (GAME_META[type] && GAME_META[type].name) || type;
+  }
+
+  function gameTitle(round){
+    if(round.game === 'poker') return '自由扑克 · ' + round.count + '张';
+    if(round.game === 'niuniu') return '斗牛 · 5张';
+    return gameName(round.game);
+  }
+
+  function gameRule(game){
+    if(game === 'niuniu') return '牛牛最大；没牛最小，最小的人喝酒';
+    if(game === 'tenhalf') return '最接近10点半的赢；爆点或最小的人喝酒';
+    if(game === 'blackjack') return '最接近21点的赢；爆点或最小的人喝酒';
+    if(game === 'zhajinhua') return '豹子>同花顺>金花>顺子>对子>单张；最大赢，最小喝酒';
+    if(game === 'sangong') return '三公最大；公数大的赢，小的喝酒';
+    if(game === 'suoha') return '同花顺>四条>葫芦>同花>顺子>三条>两对>一对>高牌；最大赢，最小喝酒';
+    if(game === 'dice') return '自定义骰子数量，程序不判输赢';
+    if(game === 'poker') return '自定义扑克张数，程序不判输赢';
+    return '程序不判输赢';
+  }
+
+  function defaults(){
+    var o = {};
+    KEYS.forEach(function(k){ o[k] = 0; });
+    return o;
+  }
+
+  function loadCounts(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(!raw) return defaults();
+      var obj = JSON.parse(raw);
+      var d = defaults();
+      KEYS.forEach(function(k){ d[k] = Number(obj[k]) || 0; });
+      return d;
+    }catch(e){ return defaults(); }
+  }
+
+  function saveCounts(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(counts)); }catch(e){}
+  }
+
+  function bump(key){
+    counts[key] = (counts[key] || 0) + 1;
+    counts.total = (counts.total || 0) + 1;
+    saveCounts();
+  }
+
+  // ---------- 页面切换 ----------
+  function showPage(id){
+    if(!NET.room){
+      var pr = document.getElementById('pokerResults');
+      var dr = document.getElementById('diceResults');
+      if(pr){ pr.classList.remove('show'); pr.innerHTML = ''; }
+      if(dr){ dr.classList.remove('show'); dr.innerHTML = ''; }
+    }
+    var ph = document.getElementById('pokerHistoryBtn');
+    var dh = document.getElementById('diceHistoryBtn');
+    if(ph) ph.style.display = NET.room ? 'block' : 'none';
+    if(dh) dh.style.display = NET.room ? 'block' : 'none';
+    var psg = document.getElementById('pokerSwitchGameBtn');
+    var dsg = document.getElementById('diceSwitchGameBtn');
+    if(psg) psg.style.display = NET.room ? 'block' : 'none';
+    if(dsg) dsg.style.display = NET.room ? 'block' : 'none';
+    var pages = document.querySelectorAll('.page');
+    for(var i=0;i<pages.length;i++) pages[i].classList.remove('active');
+    var target = document.getElementById('page-' + id);
+    if(target) target.classList.add('active');
+    window.scrollTo(0,0);
+    refreshCountsUI();
+  }
+
+  function refreshCountsUI(){
+    document.getElementById('totalCount').textContent = counts.total || 0;
+    var nodes = document.querySelectorAll('[data-count]');
+    for(var i=0;i<nodes.length;i++){
+      nodes[i].textContent = '已玩 ' + (counts[nodes[i].getAttribute('data-count')] || 0) + ' 次';
+    }
+    document.getElementById('pokerCount').textContent = '第 ' + (counts['poker'+currentPoker] || 0) + ' 局';
+    document.getElementById('diceCount').textContent = '第 ' + (counts['dice'+currentDice] || 0) + ' 局';
+  }
+
+  // ---------- 扑克 ----------
+  function drawPoker(n){
+    var suits = [
+      {s:'\u2660', c:'black'},
+      {s:'\u2665', c:'red'},
+      {s:'\u2666', c:'red'},
+      {s:'\u2663', c:'black'}
+    ];
+    var ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+    var deck = [];
+    for(var i=0;i<suits.length;i++){
+      for(var j=0;j<ranks.length;j++){
+        deck.push({ suit:suits[i].s, color:suits[i].c, rank:ranks[j] });
+      }
+    }
+    for(var k=deck.length-1;k>0;k--){
+      var r = Math.floor(Math.random()*(k+1));
+      var tmp = deck[k]; deck[k] = deck[r]; deck[r] = tmp;
+    }
+    return deck.slice(0,n);
+  }
+
+  function renderPoker(cards){
+    var row = document.getElementById('cardsRow');
+    row.setAttribute('data-n', String(cards.length));
+    row.innerHTML = cards.map(function(c){
+      return '<div class="poker-card">' +
+        '<div class="card-inner">' +
+          '<div class="card-face card-front ' + c.color + '">' +
+            '<div class="corner"><span>' + c.rank + '</span><span>' + c.suit + '</span></div>' +
+            '<div class="suit-big">' + c.suit + '</div>' +
+            '<div class="corner corner-bottom"><span>' + c.rank + '</span><span>' + c.suit + '</span></div>' +
+          '</div>' +
+          '<div class="card-face card-back"><div class="back-mark">\u2726</div></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    setTimeout(function(){
+      var els = row.querySelectorAll('.poker-card');
+      for(var i=0;i<els.length;i++){
+        (function(el,idx){
+          setTimeout(function(){ el.classList.add('flipped'); }, 90*idx);
+        })(els[i], i);
+      }
+    }, 40);
+  }
+
+  function renderPokerBacks(n){
+    var row = document.getElementById('cardsRow');
+    row.setAttribute('data-n', String(n));
+    var html = '';
+    for(var i=0;i<n;i++){
+      html += '<div class="poker-card">' +
+        '<div class="card-inner">' +
+          '<div class="card-face card-front"></div>' +
+          '<div class="card-face card-back"><div class="back-mark">✦</div></div>' +
+        '</div>' +
+      '</div>';
+    }
+    row.innerHTML = html;
+  }
+
+  function makeLocalDeck(){
+    var suits = [
+      {s:'\u2660', c:'black'}, {s:'\u2665', c:'red'},
+      {s:'\u2666', c:'red'}, {s:'\u2663', c:'black'}
+    ];
+    var ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+    var deck = [];
+    for(var i=0;i<suits.length;i++){
+      for(var j=0;j<ranks.length;j++){
+        deck.push({ suit:suits[i].s, color:suits[i].c, rank:ranks[j] });
+      }
+    }
+    for(var k=deck.length-1;k>0;k--){
+      var r = Math.floor(Math.random()*(k+1));
+      var tmp = deck[k]; deck[k] = deck[r]; deck[r] = tmp;
+    }
+    return deck;
+  }
+
+  function dealLocal(n){
+    if(!localDeck || localDeck.length < n) localDeck = makeLocalDeck();
+    return localDeck.splice(0, n);
+  }
+
+  function localRankValue(rank){
+    if(rank === 'A') return 14;
+    if(rank === 'K') return 13;
+    if(rank === 'Q') return 12;
+    if(rank === 'J') return 11;
+    return Number(rank);
+  }
+
+  function localStraightHigh(values){
+    var nums = values.slice().sort(function(a,b){ return a-b; });
+    var streak = 1, i;
+    for(i=nums.length-1;i>0;i--){
+      if(nums[i]-1 === nums[i-1]){
+        streak++;
+        if(streak === nums.length) return Math.max.apply(null, nums);
+      }else{ streak = 1; }
+    }
+    var low = nums.map(function(v){ return v === 14 ? 1 : v; }).sort(function(a,b){ return a-b; });
+    streak = 1;
+    for(i=low.length-1;i>0;i--){
+      if(low[i]-1 === low[i-1]){
+        streak++;
+        if(streak === low.length) return Math.max.apply(null, low);
+      }else{ streak = 1; }
+    }
+    return 0;
+  }
+
+  function evaluateLocalHand(cards, game){
+    var vals = cards.map(function(c){ return localRankValue(c.rank); });
+    var flush = cards.every(function(c){ return c.suit === cards[0].suit; });
+    var sh = localStraightHigh(vals);
+    var counts = {};
+    vals.forEach(function(v){ counts[v] = (counts[v]||0)+1; });
+    var groups = Object.keys(counts).map(function(v){ return {v:Number(v), c:counts[v]}; })
+      .sort(function(a,b){ return b.c-a.c || b.v-a.v; });
+
+    if(game === 'niuniu'){
+      var nv = cards.map(function(c){
+        if(c.rank === 'A') return 1;
+        if(c.rank === 'J' || c.rank === 'Q' || c.rank === 'K') return 10;
+        return Number(c.rank);
+      });
+      var sum = nv.reduce(function(a,b){ return a+b; }, 0);
+      var rc = {};
+      nv.forEach(function(v){ rc[v] = (rc[v]||0)+1; });
+      var maxCount = Math.max.apply(null, Object.keys(rc).map(function(v){ return rc[v]; }));
+      var allSmall = nv.every(function(v){ return v <= 5; });
+      if(allSmall && sum <= 10) return {label:'五小牛', standing:true};
+      if(maxCount >= 4) return {label:'炸弹', standing:true};
+      if(cards.every(function(c){ return c.rank==='J'||c.rank==='Q'||c.rank==='K'; })) return {label:'五花牛', standing:true};
+      var niu = 0, i, j, k;
+      outer:
+      for(i=0;i<5;i++) for(j=i+1;j<5;j++) for(k=j+1;k<5;k++){
+        if((nv[i]+nv[j]+nv[k]) % 10 === 0){
+          var rest = 0;
+          for(var idx=0;idx<5;idx++) if(idx!==i&&idx!==j&&idx!==k) rest += nv[idx];
+          var mod = rest % 10;
+          niu = mod === 0 ? 10 : mod;
+          break outer;
+        }
+      }
+      return {label:niu>0 ? (niu===10?'牛牛':'牛'+niu) : '没牛', standing:true};
+    }
+
+    if(game === 'tenhalf'){
+      var half = 0;
+      cards.forEach(function(c){
+        if(c.rank === 'A') half += 2;
+        else if(c.rank === 'J'||c.rank === 'Q'||c.rank === 'K') half += 1;
+        else half += Number(c.rank)*2;
+      });
+      var th = half/2;
+      return {total:th, label: half>21?'爆点':(half===21?'10点半':String(th)), bust:half>21, standing:half>=21};
+    }
+
+    if(game === 'blackjack'){
+      var total = 0, aces = 0;
+      cards.forEach(function(c){
+        if(c.rank === 'A'){ aces++; total += 11; }
+        else if(c.rank === 'J'||c.rank === 'Q'||c.rank === 'K') total += 10;
+        else total += Number(c.rank);
+      });
+      while(total > 21 && aces > 0){ total -= 10; aces--; }
+      var natural = cards.length === 2 && total === 21;
+      return {total:total, label: total>21?'爆点':(natural?'Blackjack':String(total)), bust:total>21, standing:total>=21, natural:natural};
+    }
+
+    if(game === 'zhajinhua'){
+      var sorted = vals.slice().sort(function(a,b){ return b-a; });
+      var trip = Number(Object.keys(counts).find(function(v){ return counts[v]===3; }));
+      var pairRank = Number(Object.keys(counts).find(function(v){ return counts[v]===2; }));
+      var kicker = Number(Object.keys(counts).find(function(v){ return counts[v]===1; }));
+      if(trip) return {label:'豹子', standing:true};
+      if(flush && sh) return {label:'同花顺', standing:true};
+      if(flush) return {label:'金花', standing:true};
+      if(sh) return {label:'顺子', standing:true};
+      if(pairRank) return {label:'对子', standing:true};
+      return {label:'单张', standing:true};
+    }
+
+    if(game === 'sangong'){
+      var allFace = cards.every(function(c){ return c.rank==='J'||c.rank==='Q'||c.rank==='K'; });
+      if(allFace) return {label:'三公', standing:true};
+      var sg = 0;
+      cards.forEach(function(c){
+        if(c.rank === 'A') sg += 1;
+        else if(c.rank==='10'||c.rank==='J'||c.rank==='Q'||c.rank==='K') sg += 0;
+        else sg += Number(c.rank);
+      });
+      var gong = sg % 10;
+      return {label:gong+'公', standing:true};
+    }
+
+    if(game === 'suoha'){
+      var LABELS = ['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺'];
+      var cat = 1, label = LABELS[0];
+      if(flush && sh){ cat = 9; label = sh===14?'皇家同花顺':'同花顺'; }
+      else if(groups[0].c === 4){ cat = 8; label = LABELS[7]; }
+      else if(groups[0].c === 3 && groups[1] && groups[1].c === 2){ cat = 7; label = LABELS[6]; }
+      else if(flush){ cat = 6; label = LABELS[5]; }
+      else if(sh){ cat = 5; label = LABELS[4]; }
+      else if(groups[0].c === 3){ cat = 4; label = LABELS[3]; }
+      else if(groups[0].c === 2 && groups[1] && groups[1].c === 2){ cat = 3; label = LABELS[2]; }
+      else if(groups[0].c === 2){ cat = 2; label = LABELS[1]; }
+      return {label:label, standing:true};
+    }
+
+    return {};
+  }
+
+  function renderLocalTotal(game, ev){
+    var el = document.getElementById('pokerTotal');
+    if(!ev || !ev.label){ el.textContent = ''; return; }
+    if((game === 'tenhalf' || game === 'blackjack') && !ev.bust && !ev.natural && /^\d+(\.5)?$/.test(ev.label)){
+      el.innerHTML = '点数 <b>' + ev.label + '</b>';
+    }else if(ev.bust){
+      el.innerHTML = '<span class="bust">' + ev.label + '</span>';
+    }else{
+      el.innerHTML = '<span>' + ev.label + '</span>';
+    }
+  }
+
+  function refreshLocalButtons(){
+    if(!localHand) return;
+    var active = !localHand.standing && !localHand.bust &&
+      (practiceGame === 'tenhalf' || practiceGame === 'blackjack');
+    document.getElementById('pokerStartBtn').textContent = active ? '要 牌' : '再 来 一 局';
+    document.getElementById('pokerStandBtn').style.display = active ? 'block' : 'none';
+    document.getElementById('pokerRevealBtn').style.display = 'none';
+  }
+
+  function startPracticeCard(first){
+    var n = practiceGame === 'tenhalf' ? 1 : (practiceGame === 'blackjack' ? 2 :
+      ((GAME_META[practiceGame] && GAME_META[practiceGame].count) || 5));
+    if(first || !localHand) localHand = { result:dealLocal(n), standing:false, bust:false, natural:false, label:null };
+    var ev = evaluateLocalHand(localHand.result, practiceGame);
+    localHand.standing = !!ev.standing;
+    localHand.bust = !!ev.bust;
+    localHand.natural = !!ev.natural;
+    localHand.label = ev.label;
+    renderPoker(localHand.result);
+    renderLocalTotal(practiceGame, ev);
+    refreshLocalButtons();
+    document.getElementById('pokerTitle').textContent = gameName(practiceGame);
+    document.getElementById('pokerCount').textContent = '练习';
+    document.getElementById('pokerStageHint').textContent = (GAME_META[practiceGame] && GAME_META[practiceGame].tip) || '';
+    document.getElementById('pokerFootHint').textContent = '单人练习：不与真人比输赢，只帮你看牌型/点数';
+  }
+
+  function localHit(){
+    if(!localHand) return;
+    localHand.result.push(dealLocal(1)[0]);
+    startPracticeCard(false);
+  }
+
+  function localStand(){
+    if(!localHand) return;
+    localHand.standing = true;
+    refreshLocalButtons();
+  }
+
+  function offlineScore(game, ev, cards){
+    if(!ev) return 0;
+    var map = {};
+    if(game === 'niuniu'){
+      map = {'五小牛':100,'炸弹':90,'五花牛':80,'牛牛':10,'没牛':0};
+      var v = map[ev.label];
+      if(v == null && /^牛\d+$/.test(ev.label)) v = parseInt(ev.label.slice(1),10);
+    }else if(game === 'zhajinhua'){
+      map = {'豹子':6,'同花顺':5,'金花':4,'顺子':3,'对子':2,'单张':1};
+      var v = map[ev.label];
+    }else if(game === 'sangong'){
+      if(ev.label === '三公') v = 10;
+      else v = parseInt(ev.label,10) || 0;
+    }else if(game === 'suoha'){
+      map = {'皇家同花顺':10,'同花顺':9,'四条':8,'葫芦':7,'同花':6,'顺子':5,'三条':4,'两对':3,'一对':2,'高牌':1};
+      var v = map[ev.label];
+    }else if(game === 'tenhalf' || game === 'blackjack'){
+      v = ev.bust ? -1e9 : (ev.total || 0) + (ev.natural ? 1000 : 0);
+    }
+    var tie = cards.reduce(function(a,c){ return a + localRankValue(c.rank); },0) / 100;
+    return (v || 0) + tie;
+  }
+
+  function renderOfflineSetup(){
+    var pWrap = document.getElementById('offlinePlayerChips');
+    if(pWrap){
+      pWrap.innerHTML = '';
+      for(var n=2;n<=8;n++){
+        var b = document.createElement('button');
+        b.className = 'chip' + (offlinePlayers === n ? ' active' : '');
+        b.textContent = n + ' 人';
+        b.onclick = (function(v){ return function(){ offlinePlayers = v; renderOfflineSetup(); }; })(n);
+        pWrap.appendChild(b);
+      }
+    }
+    var judged = isJudgedGame(practiceGame);
+    var section = document.getElementById('offlineLoserSection');
+    if(section) section.style.display = judged ? 'block' : 'none';
+    var lWrap = document.getElementById('offlineLoserChips');
+    if(lWrap){
+      lWrap.innerHTML = '';
+      var values = [0];
+      for(var k=1;k<offlinePlayers;k++) values.push(k);
+      values.forEach(function(v){
+        var b = document.createElement('button');
+        b.className = 'chip' + (offlineLoserCount === v ? ' active' : '');
+        b.textContent = v === 0 ? '不固定' : (v + ' 家');
+        b.onclick = function(){ offlineLoserCount = v; renderOfflineSetup(); };
+        lWrap.appendChild(b);
+      });
+    }
+    var hint = document.getElementById('offlineSetupHint');
+    if(hint) hint.textContent = judged
+      ? ('当前：' + gameName(practiceGame) + '，' + offlinePlayers + ' 人，服务端规则本地模拟（不联网）')
+      : ('当前：' + gameName(practiceGame) + '，' + offlinePlayers + ' 人，程序不判输赢');
+  }
+
+  function renderOfflineSeats(hands){
+    var wrap = document.getElementById('offlineSeats');
+    wrap.innerHTML = '';
+    var judged = isJudgedGame(practiceGame);
+    var entries = [];
+    if(judged){
+      hands.forEach(function(h,idx){
+        entries.push({ idx:idx, score:offlineScore(practiceGame, h.ev, h.cards) });
+      });
+      entries.sort(function(a,b){ return b.score - a.score; });
+      var rank = 1;
+      entries.forEach(function(e,i){
+        if(i>0 && e.score !== entries[i-1].score) rank = i+1;
+        e.rank = rank;
+      });
+    }
+    var rankMap = {};
+    entries.forEach(function(e){ rankMap[e.idx] = e.rank; });
+    var winnerRank = entries.length ? entries[0].rank : 0;
+    var loserSet = {};
+    if(judged && offlineLoserCount > 0 && entries.length > 1){
+      var cutoffRank = entries[Math.max(0, entries.length - offlineLoserCount)].rank;
+      var losers = entries.filter(function(e){ return e.rank >= cutoffRank; });
+      if(losers.length === entries.length) losers = losers.filter(function(e){ return e.rank > winnerRank; });
+      losers.forEach(function(e){ loserSet[e.idx] = true; });
+    }
+
+    hands.forEach(function(h, idx){
+      var row = document.createElement('div');
+      row.className = 'offline-seat';
+      var nm = document.createElement('span');
+      nm.className = 'offline-name';
+      nm.textContent = '玩家' + (idx+1);
+      var val = document.createElement('span');
+      val.className = 'offline-value';
+      if(practiceGame === 'dice'){
+        val.textContent = h.cards.join(' + ') + ' = ' + h.cards.reduce(function(a,b){ return a+b; },0);
+      }else{
+        appendMiniCards(val, h.cards);
+      }
+      if(h.ev && h.ev.label){
+        appendTag(val, h.ev.label, 'result-label' + (h.ev.bust ? ' bust' : ''));
+      }
+      if(judged && rankMap[idx] != null) appendTag(val, '第' + rankMap[idx] + '名', 'rank-tag');
+      if(judged && offlineLoserCount === 0 && rankMap[idx] === winnerRank && entries.length > 1){
+        appendTag(val, '赢', 'winner-tag');
+      }
+      if(loserSet[idx]) appendTag(val, '喝酒', 'loser-tag');
+      row.appendChild(nm);
+      row.appendChild(val);
+      wrap.appendChild(row);
+    });
+
+    document.getElementById('offlineTitle').textContent = gameName(practiceGame) + ' · ' + offlinePlayers + '人';
+    var foot = document.getElementById('offlineFootHint');
+    if(foot) foot.textContent = judged
+      ? (offlineLoserCount === 0 ? '不固定输家，大家自己决定谁喝' : ('输 ' + offlineLoserCount + ' 家，本地模拟规则'))
+      : '自由玩法，程序不判输赢';
+  }
+
+  function startOfflineRound(){
+    localDeck = [];
+    var count = (GAME_META[practiceGame] && GAME_META[practiceGame].count) || 5;
+    var hands = [];
+    for(var i=0;i<offlinePlayers;i++){
+      var cards = dealLocal(count);
+      var ev = evaluateLocalHand(cards, practiceGame);
+      hands.push({ cards:cards, ev:ev });
+    }
+    showPage('offline-game');
+    renderOfflineSeats(hands);
+  }
+
+  function startPoker(){
+    if(busy) return;
+    if(NET.room){
+      var roomType = (NET.room.round && NET.room.round.game) || (NET.room.game && NET.room.game.type) || 'poker';
+      roomGameAction(roomType);
+      return;
+    }
+    if(isPractice && practiceGame !== 'poker'){
+      if(localHand && !localHand.standing && !localHand.bust &&
+        (practiceGame === 'tenhalf' || practiceGame === 'blackjack')){
+        localHit();
+      }else{
+        startPracticeCard(true);
+      }
+      return;
+    }
+    currentCardGame = 'poker';
+    document.getElementById('pokerTitle').textContent = '自由扑克 · ' + currentPoker + '张';
+    document.getElementById('pokerTotal').textContent = '';
+    document.getElementById('pokerStandBtn').style.display = 'none';
+    document.getElementById('pokerRevealBtn').style.display = 'none';
+    document.getElementById('pokerStageHint').textContent = '点击下方按钮随机发牌';
+    document.getElementById('pokerFootHint').textContent = '每次发牌均从 52 张牌中随机抽取，不重复';
+    busy = true;
+    bump('poker' + currentPoker);
+    document.getElementById('pokerCount').textContent = '第 ' + counts['poker'+currentPoker] + ' 局';
+    document.getElementById('totalCount').textContent = counts.total;
+    renderPoker(drawPoker(currentPoker));
+    setTimeout(function(){ busy = false; }, 650);
+  }
+
+  // ---------- 骰子 ----------
+  var PIP_MAP = {
+    1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]
+  };
+
+  function pipGrid(v){
+    var set = PIP_MAP[v] || [];
+    var html = '';
+    for(var i=0;i<9;i++){
+      html += '<div class="pip-cell">' + (set.indexOf(i) >= 0 ? '<span class="pip"></span>' : '') + '</div>';
+    }
+    return html;
+  }
+
+  function renderDice(values){
+    var row = document.getElementById('diceRow');
+    row.innerHTML = values.map(function(v){
+      return '<div class="die">' + pipGrid(v) + '</div>';
+    }).join('');
+  }
+
+  function renderDicePlaceholder(n){
+    var row = document.getElementById('diceRow');
+    var html = '';
+    for(var i=0;i<n;i++) html += '<div class="die placeholder">?</div>';
+    row.innerHTML = html;
+    document.getElementById('diceTotal').textContent = '合计 — 点';
+  }
+
+  function startDice(){
+    if(busy) return;
+    if(NET.room){
+      roomGameAction('dice');
+      return;
+    }
+    busy = true;
+    bump('dice' + currentDice);
+    document.getElementById('diceCount').textContent = '第 ' + counts['dice'+currentDice] + ' 局';
+    document.getElementById('totalCount').textContent = counts.total;
+    var row = document.getElementById('diceRow');
+    var dice = row.querySelectorAll('.die');
+    for(var i=0;i<dice.length;i++) dice[i].classList.add('rolling');
+    document.getElementById('diceTotal').textContent = '摇动中…';
+    setTimeout(function(){
+      var values = [];
+      var sum = 0;
+      for(var i=0;i<currentDice;i++){
+        var v = Math.floor(Math.random()*6) + 1;
+        values.push(v); sum += v;
+      }
+      renderDice(values);
+      document.getElementById('diceTotal').innerHTML = '合计 <b>' + sum + '</b> 点';
+      busy = false;
+    }, 700);
+  }
+
+  // ---------- 联机 ----------
+  var NET = {
+    base: 'https://43.163.200.132.sslip.io:18080',
+    wsBase: 'wss://43.163.200.132.sslip.io:18080',
+    deviceId: '',
+    token: '',
+    user: null,
+    room: null,
+    ws: null,
+    authed: false,
+    authPromise: null,
+    closing: false,
+    wsAuthed: false,
+    busy: false,
+    lastRoundNo: 0,
+    lastHandRoundNo: 0,
+    reconnectTimer: null
+  };
+
+  function fallbackUuid(){
+    var bytes = new Uint8Array(16);
+    if(window.crypto && crypto.getRandomValues){
+      crypto.getRandomValues(bytes);
+    }else{
+      for(var i=0;i<16;i++) bytes[i] = Math.random() * 256 | 0;
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    var hex = '';
+    for(var j=0;j<16;j++) hex += (bytes[j] + 0x100).toString(16).slice(1);
+    return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' + hex.slice(16,20) + '-' + hex.slice(20);
+  }
+
+  function getDeviceId(){
+    var id = '';
+    try{ id = localStorage.getItem('ds_device_id') || ''; }catch(e){}
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){
+      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : fallbackUuid();
+      try{ localStorage.setItem('ds_device_id', id); }catch(e){}
+    }
+    return id;
+  }
+
+  function toast(message){
+    var el = document.getElementById('toast');
+    if(!el){
+      el = document.createElement('div');
+      el.id = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+  }
+
+  function showErr(err){
+    toast((err && err.message) || '网络开小差了');
+  }
+
+  function api(path, options){
+    options = options || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if(NET.token) headers.Authorization = 'Bearer ' + NET.token;
+    return fetch(NET.base + path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function(res){
+      return res.text().then(function(text){
+        var data = {};
+        try{ data = text ? JSON.parse(text) : {}; }catch(e){}
+        if(!res.ok){
+          var err = new Error(data.error || ('请求失败 ' + res.status));
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function guestLogin(){
+    NET.authed = false;
+    NET.token = '';
+    try{ localStorage.removeItem('ds_token'); }catch(e){}
+    return api('/api/auth/guest', {
+      method: 'POST',
+      body: { deviceId: NET.deviceId }
+    }).then(function(d){
+      NET.token = d.token;
+      NET.user = d.user;
+      NET.authed = true;
+      try{ localStorage.setItem('ds_token', d.token); }catch(e){}
+      renderProfile();
+      return d.user;
+    });
+  }
+
+  function ensureAuth(){
+    if(NET.authed && NET.token) return Promise.resolve(NET.user);
+    if(NET.authPromise) return NET.authPromise;
+    NET.deviceId = NET.deviceId || getDeviceId();
+    if(!NET.token){
+      try{ NET.token = localStorage.getItem('ds_token') || ''; }catch(e){ NET.token = ''; }
+    }
+    var p;
+    if(NET.token){
+      p = api('/api/me').then(function(d){
+        NET.user = d.user;
+        NET.authed = true;
+        return d.user;
+      }).catch(function(err){
+        if(err.status === 401) return guestLogin();
+        throw err;
+      });
+    }else{
+      p = guestLogin();
+    }
+    NET.authPromise = p.finally(function(){ NET.authPromise = null; });
+    return NET.authPromise;
+  }
+
+  function authedApi(path, options){
+    return ensureAuth().then(function(){
+      return api(path, options);
+    }).catch(function(err){
+      if(err.status === 401){
+        NET.authed = false;
+        return guestLogin().then(function(){ return api(path, options); });
+      }
+      throw err;
+    });
+  }
+
+  function renderProfile(){
+    var u = NET.user;
+    var avatar = document.getElementById('profileAvatar');
+    var nameEl = document.getElementById('profileName');
+    var idEl = document.getElementById('profileId');
+    if(!avatar) return;
+    avatar.textContent = u ? Array.from(u.name || '游')[0] : '游';
+    nameEl.textContent = u ? u.name : '游客';
+    idEl.textContent = u ? ('游客 ID · ' + u.id.slice(0, 8).toUpperCase()) : '首次进入会自动创建身份';
+    var nick = document.getElementById('nickInput');
+    if(u && document.activeElement !== nick) nick.value = u.name;
+  }
+
+  function openOnlinePage(){
+    showPage('online');
+    renderProfile();
+    ensureAuth().then(function(){
+      renderProfile();
+      if(NET.room){
+        showPage('room');
+        renderRoom();
+        connectWS();
+      }
+    }).catch(function(){ toast('网络连接失败，稍后再试'); });
+  }
+
+  function saveNickname(){
+    var nick = document.getElementById('nickInput');
+    var name = (nick.value || '').trim();
+    if(!name){ toast('昵称不能为空'); return; }
+    authedApi('/api/me', { method:'PATCH', body:{ name:name } }).then(function(d){
+      NET.user = d.user;
+      renderProfile();
+      toast('昵称已更新');
+    }).catch(showErr);
+  }
+
+  function createRoom(){
+    if(NET.busy) return;
+    NET.busy = true;
+    var btn = document.getElementById('createRoomBtn');
+    btn.disabled = true;
+    authedApi('/api/rooms', {
+      method: 'POST',
+      body: { game: preferredGame || { type:'poker', count:5 } }
+    }).then(function(d){
+      NET.room = d.room;
+      NET.lastRoundNo = 0;
+      NET.lastHandRoundNo = 0;
+      try{ localStorage.setItem('ds_room', d.room.code); }catch(e){}
+      renderRoom();
+      showPage('room');
+      connectWS();
+    }).catch(showErr).finally(function(){
+      NET.busy = false;
+      btn.disabled = false;
+    });
+  }
+
+  function joinRoom(){
+    var input = document.getElementById('joinCodeInput');
+    var code = (input.value || '').replace(/\D/g, '');
+    if(code.length !== 6){ toast('请输入 6 位房间号'); return; }
+    if(NET.busy) return;
+    NET.busy = true;
+    authedApi('/api/rooms/' + code + '/join', { method:'POST', body:{} }).then(function(d){
+      NET.room = d.room;
+      NET.lastRoundNo = 0;
+      NET.lastHandRoundNo = 0;
+      try{ localStorage.setItem('ds_room', d.room.code); }catch(e){}
+      input.value = '';
+      renderRoom();
+      showPage('room');
+      connectWS();
+    }).catch(showErr).finally(function(){ NET.busy = false; });
+  }
+
+  function connectWS(){
+    if(!NET.token) return;
+    if(NET.ws && (NET.ws.readyState === 0 || NET.ws.readyState === 1)){
+      if(NET.room && NET.wsAuthed && NET.ws.readyState === 1){
+        NET.ws.send(JSON.stringify({ type:'join_room', code:NET.room.code }));
+      }
+      return;
+    }
+    if(NET.reconnectTimer){ clearTimeout(NET.reconnectTimer); NET.reconnectTimer = null; }
+    NET.closing = false;
+    var ws;
+    try{ ws = new WebSocket(NET.wsBase + '/ws'); }catch(e){ return; }
+    NET.ws = ws;
+    NET.wsAuthed = false;
+    ws.onopen = function(){
+      ws.send(JSON.stringify({ type:'auth', token:NET.token }));
+    };
+    ws.onmessage = function(e){
+      var m;
+      try{ m = JSON.parse(e.data); }catch(err){ return; }
+      handleWs(m);
+    };
+    ws.onerror = function(){};
+    ws.onclose = function(ev){
+      if(NET.ws === ws) NET.ws = null;
+      NET.wsAuthed = false;
+      if(NET.closing) return;
+      if(ev && ev.code === 4002){ toast('账号已在另一台设备进入房间'); return; }
+      if(ev && (ev.code === 4001 || ev.code === 4003)){
+        NET.room = null;
+        try{ localStorage.removeItem('ds_room'); }catch(e){}
+        return;
+      }
+      if(NET.room){
+        NET.reconnectTimer = setTimeout(connectWS, 2500);
+      }
+    };
+  }
+
+  function handleWs(m){
+    if(!m) return;
+    if(m.type === 'ready'){
+      if(m.user){ NET.user = m.user; renderProfile(); }
+      NET.wsAuthed = true;
+      if(NET.room && NET.ws && NET.ws.readyState === 1){
+        NET.ws.send(JSON.stringify({ type:'join_room', code:NET.room.code }));
+      }
+      return;
+    }
+    if(m.type === 'joined' || m.type === 'room_state'){
+      if(m.room){
+        NET.room = m.room;
+        renderRoom();
+        if(m.room.round){
+          if(m.room.round.no !== NET.lastRoundNo){
+            NET.lastRoundNo = m.room.round.no;
+            applyRound(m.room.round);
+          }else{
+            renderRoundResults(m.room.round);
+          }
+        }
+      }
+      return;
+    }
+    if(m.type === 'round'){
+      if(m.room) NET.room = m.room;
+      if(m.round){
+        NET.lastRoundNo = m.round.no;
+        applyRound(m.round);
+      }
+      renderRoom();
+      return;
+    }
+    if(m.type === 'renamed'){
+      if(m.user){ NET.user = m.user; renderProfile(); }
+      return;
+    }
+    if(m.type === 'left'){
+      NET.room = null;
+      NET.lastRoundNo = 0;
+      try{ localStorage.removeItem('ds_room'); }catch(e){}
+      showPage('online');
+      return;
+    }
+    if(m.type === 'error'){ toast(m.message || '操作失败'); }
+  }
+
+  function roomGameAction(type){
+    if(!NET.room) return;
+    if(NET.room.you && NET.room.you.waitingNextRound){
+      toast('你是本局中途加入，请等下一局');
+      return;
+    }
+    var round = NET.room.round;
+    var myId = NET.user && NET.user.id;
+    var myHand = null;
+    if(round && round.hands && myId){
+      for(var i=0;i<round.hands.length;i++){
+        if(round.hands[i].userId === myId) myHand = round.hands[i];
+      }
+    }
+    if(round && round.status === 'collecting'){
+      if(!myHand){
+        sendWS({ type:'draw' });
+        return;
+      }
+      var canAct = (round.game === 'tenhalf' || round.game === 'blackjack') && !myHand.standing && !myHand.bust;
+      if(canAct){
+        sendWS({ type:'hit' });
+        return;
+      }
+      toast('可点「亮牌」主动亮牌，或等待其他玩家');
+      return;
+    }
+    if(round && round.status === 'done' && !roundAllRevealed(round)){
+      toast('还有玩家未亮牌，等大家亮完再开下一局');
+      return;
+    }
+    if(NET.room.you && NET.room.you.isHost){
+      sendWS({ type:'start_round' });
+      return;
+    }
+    toast('等待房主开始下一局');
+  }
+
+  function standAction(){
+    if(!NET.room){
+      if(isPractice && localHand && !localHand.standing && !localHand.bust &&
+        (practiceGame === 'tenhalf' || practiceGame === 'blackjack')){
+        localStand();
+      }
+      return;
+    }
+    var round = NET.room.round;
+    if(!round || round.status !== 'collecting'){ toast('本局已结束'); return; }
+    if(round.game !== 'tenhalf' && round.game !== 'blackjack') return;
+    sendWS({ type:'stand' });
+  }
+
+  function revealAction(){
+    if(!NET.room){ toast('单人练习无需亮牌'); return; }
+    sendWS({ type:'reveal' });
+  }
+
+  function sendWS(payload){
+    if(NET.ws && NET.ws.readyState === 1 && NET.wsAuthed){
+      NET.ws.send(JSON.stringify(payload));
+      return true;
+    }
+    toast('正在连接房间…');
+    return false;
+  }
+
+  function updateRoomGameButton(type, round, myHand){
+    var isDice = type === 'dice';
+    var btn = document.getElementById(isDice ? 'diceStartBtn' : 'pokerStartBtn');
+    var standBtn = document.getElementById('pokerStandBtn');
+    var revealBtn = isDice ? document.getElementById('diceRevealBtn') : document.getElementById('pokerRevealBtn');
+    var pokerReveal = document.getElementById('pokerRevealBtn');
+    if(!btn || !NET.room) return;
+
+    var isHost = !!(NET.room.you && NET.room.you.isHost);
+    var collecting = !!(round && round.status === 'collecting');
+    var activeCard = collecting && myHand && !myHand.standing && !myHand.bust &&
+      (type === 'tenhalf' || type === 'blackjack');
+
+    var waiting = !!(NET.room.you && NET.room.you.waitingNextRound);
+    if(standBtn) standBtn.style.display = activeCard ? 'block' : 'none';
+    if(revealBtn) revealBtn.style.display = (myHand && !myHand.revealed && !waiting) ? 'block' : 'none';
+    if(pokerReveal && isDice) pokerReveal.style.display = 'none';
+
+    if(waiting){
+      btn.disabled = true;
+      btn.textContent = '等待下一局';
+      return;
+    }
+    if(round && round.status === 'done' && !roundAllRevealed(round)){
+      btn.disabled = true;
+      btn.textContent = '等待大家亮牌';
+      return;
+    }
+    btn.disabled = false;
+    if(!round || round.status === 'done'){
+      btn.textContent = isHost ? '开 始 下 一 局' : '等待房主';
+    }else if(!myHand){
+      btn.textContent = isDice ? '摇 一 摇' : '发 牌';
+    }else if(activeCard){
+      btn.textContent = '要 牌';
+    }else{
+      btn.textContent = '等待其他玩家';
+    }
+  }
+
+  function applyRound(round){
+    if(!round) return;
+    var myId = NET.user && NET.user.id;
+    var myHand = null;
+    if(round.hands && myId){
+      for(var i=0;i<round.hands.length;i++){
+        if(round.hands[i].userId === myId) myHand = round.hands[i];
+      }
+    }
+
+    if(round.game === 'dice'){
+      currentDice = round.count;
+      document.getElementById('diceTitle').textContent = '骰子 · ' + round.count + '颗';
+      showPage('dice-game');
+      if(myHand && myHand.result){
+        renderDice(myHand.result);
+        var sum = 0;
+        for(var j=0;j<myHand.result.length;j++) sum += myHand.result[j];
+        document.getElementById('diceTotal').innerHTML = '合计 <b>' + sum + '</b> 点';
+      }else{
+        renderDicePlaceholder(round.count);
+      }
+      document.getElementById('diceCount').textContent = '第 ' + round.no + ' 局';
+      updateRoomGameButton('dice', round, myHand);
+    }else{
+      currentCardGame = round.game;
+      document.getElementById('pokerTitle').textContent = gameTitle(round);
+      document.getElementById('pokerStageHint').textContent =
+        round.game === 'tenhalf' ? '要牌接近10点半，超过就爆点' :
+        round.game === 'blackjack' ? '要牌接近21点，超过就爆点' :
+        round.game === 'niuniu' ? '每人5张，自动算牛' :
+        '点击下方按钮随机发牌';
+      document.getElementById('pokerFootHint').textContent =
+        (GAME_META[round.game] && GAME_META[round.game].tip) || '每人各发一手牌';
+      showPage('poker-game');
+
+      var initial = round.game === 'tenhalf' ? 1 : (round.game === 'blackjack' ? 2 : round.count);
+      if(myHand && myHand.result){ renderPoker(myHand.result); }else{ renderPokerBacks(initial); }
+
+      var total = document.getElementById('pokerTotal');
+      if(myHand && myHand.result){
+        if(round.game === 'niuniu'){
+          total.innerHTML = '<span>' + (myHand.niuLabel || '没牛') + '</span>';
+        }else if(round.game === 'tenhalf' || round.game === 'blackjack'){
+          if(myHand.bust) total.innerHTML = '<span class="bust">爆点</span>';
+          else if(myHand.natural) total.innerHTML = '<span>Blackjack</span>';
+          else total.innerHTML = '点数 <b>' + (myHand.totalLabel || myHand.total || '') + '</b>';
+        }else{
+          total.textContent = '';
+        }
+      }else{
+        total.textContent = '';
+      }
+
+      document.getElementById('pokerCount').textContent = '第 ' + round.no + ' 局';
+      updateRoomGameButton(round.game, round, myHand);
+    }
+
+    renderRoundResults(round);
+
+    if(myHand && round.no !== NET.lastHandRoundNo){
+      NET.lastHandRoundNo = round.no;
+      var key = (round.game === 'poker' || round.game === 'dice') ? round.game + round.count : round.game;
+      bump(key);
+      document.getElementById('totalCount').textContent = counts.total;
+    }
+  }
+
+  function appendMiniCards(val, cards){
+    cards.forEach(function(c){
+      var card = document.createElement('span');
+      card.className = 'mini-card' + (c.color === 'red' ? ' red' : '');
+      card.textContent = c.rank + c.suit;
+      val.appendChild(card);
+    });
+  }
+
+  function appendTag(val, text, className){
+    var tag = document.createElement('span');
+    tag.className = className;
+    tag.textContent = text;
+    val.appendChild(tag);
+  }
+
+  function handSummary(game, hand){
+    if(!hand || !hand.result) return null;
+    if(game === 'niuniu') return hand.niuLabel || '没牛';
+    if(game === 'zhajinhua' || game === 'sangong' || game === 'suoha') return hand.handLabel || null;
+    if(game === 'tenhalf' || game === 'blackjack'){
+      var label = hand.totalLabel || (hand.total != null ? String(hand.total) : null);
+      if(label && /^\d+(\.5)?$/.test(label)) label += '点';
+      return label;
+    }
+    return null;
+  }
+
+  function renderRoundResults(round){
+    var poker = document.getElementById('pokerResults');
+    var dice = document.getElementById('diceResults');
+    if(poker){ poker.classList.remove('show'); poker.innerHTML = ''; }
+    if(dice){ dice.classList.remove('show'); dice.innerHTML = ''; }
+    if(!NET.room || !round) return;
+    var wrap = round.game === 'dice' ? dice : poker;
+    if(!wrap) return;
+    wrap.classList.add('show');
+
+    var title = document.createElement('div');
+    title.className = 'results-title';
+    title.textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game) + ' · ' +
+      (round.status === 'done'
+        ? (round.loserCount === 0 ? '已结束 · 不固定输家' : ('已结束 · 输 ' + (round.loserCount || 1) + ' 家'))
+        : '进行中');
+    wrap.appendChild(title);
+
+    var handMap = {};
+    (round.hands || []).forEach(function(h){ handMap[h.userId] = h; });
+    var rankMap = {};
+    (round.ranking || []).forEach(function(r){ rankMap[r.userId] = r; });
+
+    var parts = round.participants;
+    if(!parts || parts.length === 0){
+      parts = NET.room.players.map(function(p){ return { id:p.id, name:p.name }; });
+    }
+
+    parts.forEach(function(p){
+      var hand = handMap[p.id];
+      var isLoser = (round.loserIds || []).indexOf(p.id) >= 0;
+      var isWinner = (round.winnerIds || []).indexOf(p.id) >= 0;
+      var row = document.createElement('div');
+      row.className = 'result-row' + (hand ? '' : ' pending') + (isLoser ? ' loser' : '') + (isWinner ? ' winner' : '');
+
+      var nm = document.createElement('span');
+      nm.className = 'result-name';
+      nm.textContent = p.name + (NET.user && p.id === NET.user.id ? '（我）' : '');
+
+      var val = document.createElement('span');
+      val.className = 'result-value';
+      if(!hand){
+        val.textContent = '等待发牌…';
+      }else if(!hand.result){
+        val.textContent = round.game === 'dice' ? '已摇 · 未亮骰' : '已发牌 · 未亮牌';
+        if(hand.bust) appendTag(val, '爆点', 'result-label bust');
+      }else if(round.game === 'dice'){
+        var sum = 0;
+        hand.result.forEach(function(v){ sum += v; });
+        val.textContent = hand.result.join(' + ') + ' = ' + sum;
+      }else{
+        appendMiniCards(val, hand.result);
+        var summary = handSummary(round.game, hand);
+        if(summary){
+          appendTag(val, summary, 'result-label' + (hand.bust ? ' bust' : ''));
+        }
+        if(hand.standing && !hand.bust && (round.game === 'tenhalf' || round.game === 'blackjack') && round.status === 'collecting'){
+          appendTag(val, '停牌', 'result-label');
+        }
+      }
+      if(hand && hand.result && hand.revealed) appendTag(val, '已亮', 'result-label');
+      if(isJudgedGame(round.game)){
+        if(rankMap[p.id]) appendTag(val, '第' + rankMap[p.id].rank + '名', 'rank-tag');
+        if(round.loserCount !== 0){
+          if(isWinner) appendTag(val, '赢', 'winner-tag');
+          if(isLoser) appendTag(val, '喝酒', 'loser-tag');
+        }
+      }
+
+      row.appendChild(nm);
+      row.appendChild(val);
+      wrap.appendChild(row);
+    });
+
+    var note = document.createElement('div');
+    note.className = 'results-note';
+    if(round.status === 'done' && isJudgedGame(round.game) && round.loserCount === 0){
+      note.textContent = '不固定输家：只给名次，谁喝酒大家自己决定';
+    }else if(round.status === 'done' && !roundAllRevealed(round)){
+      var left = (round.hands || []).filter(function(h){ return !h.revealed; }).length;
+      note.textContent = '还有 ' + left + ' 人未亮牌，亮完后房主才能开下一局';
+    }else if(round.status === 'done'){
+      note.textContent = gameRule(round.game);
+    }else if(round.game === 'poker' || round.game === 'dice'){
+      note.textContent = '自定义玩法，程序不判输赢；可主动亮牌，结束后所有人可见';
+    }else if(round.game === 'tenhalf'){
+      note.textContent = '可要牌或停牌；超过10点半爆点，全部停牌后自动公开';
+    }else if(round.game === 'blackjack'){
+      note.textContent = '可要牌或停牌；超过21点爆点，全部停牌后自动公开';
+    }else if(round.game === 'niuniu'){
+      note.textContent = '每人5张，全部发完自动公开比牛';
+    }else if(round.game === 'dice'){
+      note.textContent = '每人摇一次，可提前亮骰；全部摇完自动公开';
+    }else{
+      note.textContent = '每人各发一手牌，可提前亮牌；全部发完自动公开';
+    }
+    wrap.appendChild(note);
+  }
+
+  function openGameSwitch(){
+    if(!NET.room){ toast('先进入房间'); return; }
+    if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以切换游戏'); return; }
+    if(NET.room.round && NET.room.round.status === 'collecting'){
+      toast('本局进行中，结束后再切换');
+      return;
+    }
+    var modal = document.getElementById('gameModal');
+    var builtinGrid = document.getElementById('switchBuiltinGrid');
+    var customGrid = document.getElementById('switchCustomGrid');
+    builtinGrid.innerHTML = '';
+    customGrid.innerHTML = '';
+    var builtinTypes = ['niuniu','tenhalf','blackjack','zhajinhua','sangong','suoha'];
+    var customTypes = ['poker','dice'];
+    var appendType = function(grid, type){
+      var meta = GAME_META[type];
+      var b = document.createElement('button');
+      b.textContent = meta.name;
+      if(NET.room.game && NET.room.game.type === type) b.classList.add('active');
+      b.onclick = function(){
+        sendGame(type, meta.count);
+        modal.classList.remove('show');
+      };
+      grid.appendChild(b);
+    };
+    builtinTypes.forEach(function(type){ appendType(builtinGrid, type); });
+    customTypes.forEach(function(type){ appendType(customGrid, type); });
+    modal.classList.add('show');
+  }
+
+  function openHistory(){
+    if(!NET.room){ toast('先进入房间'); return; }
+    var modal = document.getElementById('historyModal');
+    var body = document.getElementById('historyBody');
+    modal.classList.add('show');
+    body.innerHTML = '<div class="history-empty">加载中…</div>';
+    authedApi('/api/rooms/' + NET.room.code + '/history').then(function(d){
+      renderHistory(d.rounds || []);
+    }).catch(function(err){
+      body.innerHTML = '';
+      var p = document.createElement('div');
+      p.className = 'history-empty';
+      p.textContent = (err && err.message) || '加载失败';
+      body.appendChild(p);
+    });
+  }
+
+  function closeHistory(){
+    var modal = document.getElementById('historyModal');
+    if(modal) modal.classList.remove('show');
+  }
+
+  function historyGameLabel(round){
+    if(round.game === 'poker') return '自由扑克 ' + round.count + ' 张';
+    if(round.game === 'dice') return '骰子 ' + round.count + ' 颗';
+    if(round.game === 'niuniu') return '斗牛';
+    if(round.game === 'tenhalf') return '10点半';
+    if(round.game === 'blackjack') return '21点';
+    return gameName(round.game);
+  }
+
+  function renderHistory(rounds){
+    var body = document.getElementById('historyBody');
+    body.innerHTML = '';
+    if(!rounds || rounds.length === 0){
+      var empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = '还没有已完成的对局';
+      body.appendChild(empty);
+      return;
+    }
+    rounds.forEach(function(round){
+      var card = document.createElement('div');
+      card.className = 'history-round';
+
+      var head = document.createElement('div');
+      head.className = 'history-head';
+      var left = document.createElement('span');
+      left.textContent = '第 ' + round.no + ' 局 · ' + historyGameLabel(round);
+      var right = document.createElement('span');
+      var dt = new Date(round.at || Date.now());
+      right.textContent = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+      head.appendChild(left);
+      head.appendChild(right);
+      card.appendChild(head);
+
+      var handMap = {};
+      (round.hands || []).forEach(function(h){ handMap[h.userId] = h; });
+      var rankMap = {};
+      (round.ranking || []).forEach(function(r){ rankMap[r.userId] = r; });
+      var parts = round.participants;
+      if(!parts || parts.length === 0){
+        parts = (round.hands || []).map(function(h){ return { id:h.userId, name:h.name }; });
+      }
+
+      parts.forEach(function(p){
+        var hand = handMap[p.id];
+        var isLoser = (round.loserIds || []).indexOf(p.id) >= 0;
+        var isWinner = (round.winnerIds || []).indexOf(p.id) >= 0;
+        var row = document.createElement('div');
+        row.className = 'history-row';
+        var nm = document.createElement('span');
+        nm.className = 'history-name';
+        nm.textContent = p.name;
+        var val = document.createElement('span');
+        val.className = 'history-value';
+        if(!hand || !hand.result){
+          val.textContent = '未发牌';
+        }else if(round.game === 'dice'){
+          var sum = 0;
+          hand.result.forEach(function(v){ sum += v; });
+          val.textContent = hand.result.join(' + ') + ' = ' + sum;
+        }else{
+          appendMiniCards(val, hand.result);
+          var summary = handSummary(round.game, hand);
+          if(summary){
+            appendTag(val, summary, 'result-label' + (hand.bust ? ' bust' : ''));
+          }
+        }
+        if(isJudgedGame(round.game)){
+          if(rankMap[p.id]) appendTag(val, '第' + rankMap[p.id].rank + '名', 'rank-tag');
+          if(round.loserCount !== 0){
+            if(isWinner) appendTag(val, '赢', 'winner-tag');
+            if(isLoser) appendTag(val, '喝酒', 'loser-tag');
+          }
+        }
+        row.appendChild(nm);
+        row.appendChild(val);
+        card.appendChild(row);
+      });
+
+      var note = document.createElement('div');
+      note.className = 'results-note';
+      note.textContent = gameRule(round.game);
+      card.appendChild(note);
+      body.appendChild(card);
+    });
+  }
+
+  function renderRoom(){
+    var room = NET.room;
+    if(!room) return;
+    document.getElementById('roomCodeBadge').textContent = room.code;
+    document.getElementById('roomCodeText').textContent = room.code;
+    document.getElementById('playersCount').textContent = room.players.length + '/' + room.maxPlayers;
+
+    var list = document.getElementById('playerList');
+    list.innerHTML = '';
+    room.players.forEach(function(p){
+      var row = document.createElement('div');
+      row.className = 'player-row' + (p.online ? '' : ' offline');
+
+      var av = document.createElement('div');
+      av.className = 'player-avatar';
+      av.textContent = Array.from(p.name || '?')[0];
+
+      var nm = document.createElement('div');
+      nm.className = 'player-name';
+      nm.textContent = p.name;
+
+      var tags = document.createElement('div');
+      tags.className = 'player-tags';
+      if(p.isHost){
+        var h = document.createElement('span');
+        h.className = 'tag';
+        h.textContent = '房主';
+        tags.appendChild(h);
+      }
+      if(NET.user && p.id === NET.user.id){
+        var me = document.createElement('span');
+        me.className = 'tag me';
+        me.textContent = '我';
+        tags.appendChild(me);
+      }
+      if(p.waitingNextRound){
+        var wait = document.createElement('span');
+        wait.className = 'tag wait';
+        wait.textContent = '下局参与';
+        tags.appendChild(wait);
+      }
+
+      row.appendChild(av);
+      row.appendChild(nm);
+      row.appendChild(tags);
+      list.appendChild(row);
+    });
+
+    var isHost = !!(room.you && room.you.isHost);
+    var segBtns = document.querySelectorAll('.game-type-grid button');
+    for(var i=0;i<segBtns.length;i++){
+      var b = segBtns[i];
+      b.classList.toggle('active', b.getAttribute('data-type') === room.game.type);
+      b.disabled = !isHost;
+    }
+    renderCountChips(room.game.type, room.game.count, isHost);
+
+    var loserSection = document.getElementById('loserCountSection');
+    if(loserSection) loserSection.style.display = isJudgedGame(room.game.type) ? 'block' : 'none';
+
+    var loserWrap = document.getElementById('loserCountChips');
+    if(loserWrap){
+      loserWrap.innerHTML = '';
+      var loserCount = (room.loserCount == null ? 1 : room.loserCount);
+      var noneBtn = document.createElement('button');
+      noneBtn.className = 'chip' + (loserCount === 0 ? ' active' : '');
+      noneBtn.textContent = '不固定';
+      noneBtn.disabled = !isHost;
+      noneBtn.onclick = function(){ sendLoserCount(0); };
+      loserWrap.appendChild(noneBtn);
+      for(var ln=1; ln<room.maxPlayers; ln++){
+        var lb = document.createElement('button');
+        lb.className = 'chip' + (loserCount === ln ? ' active' : '');
+        lb.textContent = ln + ' 家';
+        lb.disabled = !isHost;
+        lb.onclick = (function(n){ return function(){ sendLoserCount(n); }; })(ln);
+        loserWrap.appendChild(lb);
+      }
+    }
+
+    var startBtn = document.getElementById('roomStartBtn');
+    var collecting = !!(room.round && room.round.status === 'collecting');
+    var needReveal = !!(room.round && room.round.status === 'done' && !roundAllRevealed(room.round));
+    startBtn.disabled = !isHost || collecting || needReveal;
+    if(needReveal){
+      startBtn.textContent = '等 待 大 家 亮 牌';
+    }else if(!isHost){
+      startBtn.textContent = '等 待 房 主';
+    }else if(collecting){
+      startBtn.textContent = '本 局 进 行 中';
+    }else if(room.round){
+      startBtn.textContent = '再 来 一 局';
+    }else{
+      startBtn.textContent = '开 始 游 戏';
+    }
+    var drawn = room.round && room.round.hands ? room.round.hands.length : 0;
+    var revealed = 0;
+    if(room.round && room.round.hands){
+      for(var h=0;h<room.round.hands.length;h++) if(room.round.hands[h].revealed) revealed++;
+    }
+    var online = 0;
+    for(var k=0;k<room.players.length;k++) if(room.players[k].online) online++;
+    var meta = GAME_META[room.game.type] || { name: room.game.type, tip: '' };
+    var progress = '本局已发牌 ' + drawn + '/' + online + ' 人，已亮牌 ' + revealed + ' 人' +
+      (needReveal ? '，亮完才能开下一局' : '');
+    var judged = isJudgedGame(room.game.type);
+    var loserCountVal = (room.loserCount == null ? 1 : room.loserCount);
+    var loserHint = !judged ? '程序不判输赢' : (loserCountVal === 0 ? '不固定输家，自己决定谁喝' : ('输 ' + loserCountVal + ' 家'));
+    document.getElementById('roomHint').textContent = isHost
+      ? (collecting ? (progress + '，' + loserHint) : ('你是房主，当前玩法：' + meta.name + '，' + loserHint + '。' + (meta.tip || '')))
+      : (collecting ? (progress + '，' + loserHint) : ('房主开始后：' + (meta.tip || '') + '，' + loserHint));
+  }
+
+  function renderCountChips(type, count, enabled){
+    var wrap = document.getElementById('countChips');
+    wrap.innerHTML = '';
+    var tip = document.getElementById('gameTip');
+    var meta = GAME_META[type] || {};
+
+    var customRow = document.getElementById('customCountRow');
+    var customInput = document.getElementById('customCountInput');
+    var customBtn = document.getElementById('customCountBtn');
+    if(type === 'poker' || type === 'dice'){
+      var values = type === 'poker' ? [1,2,3,5,10] : [1,2,3,4,5,6,10];
+      values.forEach(function(v){
+        var b = document.createElement('button');
+        b.className = 'chip' + (v === count ? ' active' : '');
+        b.textContent = type === 'poker' ? (v + ' 张') : (v + ' 颗');
+        b.disabled = !enabled;
+        b.onclick = function(){ sendGame(type, v); };
+        wrap.appendChild(b);
+      });
+      if(customRow) customRow.style.display = enabled ? 'flex' : 'none';
+      if(customInput){
+        customInput.placeholder = type === 'poker' ? '自定义张数（1-20）' : '自定义颗数（1-20）';
+        customInput.value = count || '';
+      }
+      if(customBtn) customBtn.dataset.type = type;
+    }else{
+      if(customRow) customRow.style.display = 'none';
+    }
+
+    if(tip) tip.textContent = meta.tip || '';
+  }
+
+  function sendLoserCount(count){
+    if(!NET.room || !NET.room.you || !NET.room.you.isHost) return;
+    if(NET.room.round && NET.room.round.status === 'collecting'){
+      toast('本局进行中，结束后再改');
+      return;
+    }
+    sendWS({ type:'set_loser_count', count:count });
+  }
+
+  function sendGame(type, count){
+    if(!NET.room || !NET.room.you || !NET.room.you.isHost) return;
+    if(NET.room.round && NET.room.round.status === 'collecting'){
+      toast('本局进行中，结束后再改玩法');
+      return;
+    }
+    sendWS({ type:'set_game', game:{ type:type, count:count } });
+  }
+
+  function startRoomRound(){
+    if(!NET.room) return;
+    if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以开始'); return; }
+    if(NET.room.round && NET.room.round.status === 'collecting'){ toast('本局还没结束'); return; }
+    if(NET.room.round && !roundAllRevealed(NET.room.round)){ toast('还有玩家未亮牌，等大家亮完再开下一局'); return; }
+    sendWS({ type:'start_round' });
+  }
+
+  function leaveRoom(){
+    if(!NET.room){ showPage('home'); return; }
+    if(!window.confirm('确定离开房间吗？')) return;
+    var code = NET.room.code;
+    NET.closing = true;
+    if(NET.ws){
+      try{ NET.ws.close(); }catch(e){}
+      NET.ws = null;
+    }
+    NET.room = null;
+    NET.lastRoundNo = 0;
+    NET.lastHandRoundNo = 0;
+    closeHistory();
+    try{ localStorage.removeItem('ds_room'); }catch(e){}
+    authedApi('/api/rooms/' + code + '/leave', { method:'POST', body:{} }).catch(function(){});
+    showPage('home');
+  }
+
+  function copyRoomCode(){
+    var code = NET.room && NET.room.code;
+    if(!code) return;
+    function done(){ toast('房间号已复制：' + code); }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try{ document.execCommand('copy'); done(); }catch(e){ toast('请手动记录：' + code); }
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done, fallback);
+    }else{
+      fallback();
+    }
+  }
+
+  function restoreRoom(){
+    var code = '';
+    try{ code = localStorage.getItem('ds_room') || ''; }catch(e){}
+    if(!/^\d{6}$/.test(code)) return;
+    ensureAuth().then(function(){
+      return api('/api/rooms/' + code);
+    }).then(function(d){
+      NET.room = d.room;
+      connectWS();
+    }).catch(function(){
+      try{ localStorage.removeItem('ds_room'); }catch(e){}
+    });
+  }
+
+  // ---------- 事件绑定 ----------
+  function bind(){
+    var goNodes = document.querySelectorAll('[data-go]');
+    for(var i=0;i<goNodes.length;i++){
+      goNodes[i].addEventListener('click', function(){
+        var target = this.getAttribute('data-go');
+        if(NET.room && (target === 'poker-setup' || target === 'dice-setup')) target = 'room';
+        if(isPractice && (target === 'poker-setup' || target === 'dice-setup')) target = 'practice-setup';
+        showPage(target);
+      });
+    }
+    var pokerNodes = document.querySelectorAll('[data-poker]');
+    for(var j=0;j<pokerNodes.length;j++){
+      pokerNodes[j].addEventListener('click', function(){
+        isPractice = false;
+        practiceGame = 'poker';
+        localHand = null;
+        currentPoker = parseInt(this.getAttribute('data-poker'),10);
+        currentCardGame = 'poker';
+        document.getElementById('pokerTitle').textContent = '自由扑克 · ' + currentPoker + '张';
+        document.getElementById('pokerTotal').textContent = '';
+        document.getElementById('pokerStandBtn').style.display = 'none';
+        document.getElementById('pokerRevealBtn').style.display = 'none';
+        document.getElementById('pokerStageHint').textContent = '点击下方按钮随机发牌';
+        document.getElementById('pokerFootHint').textContent = '每次发牌均从 52 张牌中随机抽取，不重复';
+        showPage('poker-game');
+        renderPokerBacks(currentPoker);
+      });
+    }
+    var diceNodes = document.querySelectorAll('[data-dice]');
+    for(var m=0;m<diceNodes.length;m++){
+      diceNodes[m].addEventListener('click', function(){
+        isPractice = false;
+        practiceGame = 'dice';
+        localHand = null;
+        currentDice = parseInt(this.getAttribute('data-dice'),10);
+        document.getElementById('diceTitle').textContent = '骰子 · ' + currentDice + '颗';
+        showPage('dice-game');
+        renderDicePlaceholder(currentDice);
+      });
+    }
+    document.getElementById('pokerStartBtn').addEventListener('click', startPoker);
+    document.getElementById('diceStartBtn').addEventListener('click', startDice);
+    var standBtn = document.getElementById('pokerStandBtn');
+    if(standBtn) standBtn.addEventListener('click', standAction);
+    var revealBtn = document.getElementById('pokerRevealBtn');
+    if(revealBtn) revealBtn.addEventListener('click', revealAction);
+    var diceRevealBtn = document.getElementById('diceRevealBtn');
+    if(diceRevealBtn) diceRevealBtn.addEventListener('click', revealAction);
+    document.getElementById('resetBtn').addEventListener('click', function(){
+      if(window.confirm('确定要清空所有次数记录吗？')){
+        counts = defaults();
+        saveCounts();
+        refreshCountsUI();
+      }
+    });
+
+    // 联机相关
+    var onlineEntry = document.getElementById('onlineEntry');
+    if(onlineEntry) onlineEntry.addEventListener('click', function(){
+      isPractice = false; preferredGame = null; openOnlinePage();
+    });
+    var offlineEntry = document.getElementById('offlineEntry');
+    if(offlineEntry) offlineEntry.addEventListener('click', function(){
+      isPractice = false;
+      preferredGame = null;
+      showPage('practice-setup');
+    });
+
+    var practiceNodes = document.querySelectorAll('[data-practice]');
+    for(var pn=0;pn<practiceNodes.length;pn++){
+      practiceNodes[pn].addEventListener('click', function(){
+        isPractice = true;
+        practiceGame = this.getAttribute('data-practice');
+        localHand = null;
+        localDeck = [];
+        var nodes = document.querySelectorAll('[data-practice]');
+        for(var x=0;x<nodes.length;x++) nodes[x].classList.remove('selected');
+        this.classList.add('selected');
+        renderOfflineSetup();
+      });
+    }
+
+    var saveNickBtn = document.getElementById('saveNickBtn');
+    if(saveNickBtn) saveNickBtn.addEventListener('click', saveNickname);
+
+    var nickInput = document.getElementById('nickInput');
+    if(nickInput){
+      nickInput.addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){ e.preventDefault(); saveNickname(); }
+      });
+    }
+
+    var createBtn = document.getElementById('createRoomBtn');
+    if(createBtn) createBtn.addEventListener('click', createRoom);
+
+    var joinBtn = document.getElementById('joinRoomBtn');
+    if(joinBtn) joinBtn.addEventListener('click', joinRoom);
+
+    var joinInput = document.getElementById('joinCodeInput');
+    if(joinInput){
+      joinInput.addEventListener('input', function(){
+        this.value = this.value.replace(/\D/g, '').slice(0, 6);
+      });
+      joinInput.addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){ e.preventDefault(); joinRoom(); }
+      });
+    }
+
+    var leaveBtn = document.getElementById('leaveRoomBtn');
+    if(leaveBtn) leaveBtn.addEventListener('click', leaveRoom);
+
+    var copyBtn = document.getElementById('copyCodeBtn');
+    if(copyBtn) copyBtn.addEventListener('click', copyRoomCode);
+
+    var pokerSwitchBtn = document.getElementById('pokerSwitchGameBtn');
+    if(pokerSwitchBtn) pokerSwitchBtn.addEventListener('click', openGameSwitch);
+    var diceSwitchBtn = document.getElementById('diceSwitchGameBtn');
+    if(diceSwitchBtn) diceSwitchBtn.addEventListener('click', openGameSwitch);
+    var closeGameModalBtn = document.getElementById('closeGameModalBtn');
+    if(closeGameModalBtn) closeGameModalBtn.addEventListener('click', function(){
+      document.getElementById('gameModal').classList.remove('show');
+    });
+    var gameModal = document.getElementById('gameModal');
+    if(gameModal){
+      gameModal.addEventListener('click', function(e){
+        if(e.target === gameModal) gameModal.classList.remove('show');
+      });
+    }
+
+    var historyBtn = document.getElementById('historyBtn');
+    if(historyBtn) historyBtn.addEventListener('click', openHistory);
+    var pokerHistoryBtn = document.getElementById('pokerHistoryBtn');
+    if(pokerHistoryBtn) pokerHistoryBtn.addEventListener('click', openHistory);
+    var diceHistoryBtn = document.getElementById('diceHistoryBtn');
+    if(diceHistoryBtn) diceHistoryBtn.addEventListener('click', openHistory);
+    var closeHistoryBtn = document.getElementById('closeHistoryBtn');
+    if(closeHistoryBtn) closeHistoryBtn.addEventListener('click', closeHistory);
+    var historyModal = document.getElementById('historyModal');
+    if(historyModal){
+      historyModal.addEventListener('click', function(e){
+        if(e.target === historyModal) closeHistory();
+      });
+    }
+
+    var startOfflineBtn = document.getElementById('startOfflineBtn');
+    if(startOfflineBtn) startOfflineBtn.addEventListener('click', startOfflineRound);
+    var offlineRedealBtn = document.getElementById('offlineRedealBtn');
+    if(offlineRedealBtn) offlineRedealBtn.addEventListener('click', startOfflineRound);
+
+    var customCountBtn = document.getElementById('customCountBtn');
+    if(customCountBtn) customCountBtn.addEventListener('click', function(){
+      var type = this.getAttribute('data-type') || 'poker';
+      var input = document.getElementById('customCountInput');
+      var n = parseInt(input && input.value, 10);
+      if(!n || n < 1 || n > 20){ toast('请输入 1-20 之间的数量'); return; }
+      sendGame(type, n);
+    });
+
+    var roomStart = document.getElementById('roomStartBtn');
+    if(roomStart) roomStart.addEventListener('click', startRoomRound);
+
+    var segBtns = document.querySelectorAll('.game-type-grid button');
+    if(segBtns.length){
+      for(var s=0;s<segBtns.length;s++){
+        segBtns[s].addEventListener('click', function(){
+          var type = this.getAttribute('data-type');
+          var meta = GAME_META[type] || { count: 5 };
+          var count = meta.count;
+          if(NET.room && NET.room.game && NET.room.game.type === type) count = NET.room.game.count;
+          sendGame(type, count);
+        });
+      }
+    }
+  }
+
+  function init(){
+    bind();
+    renderOfflineSetup();
+    refreshCountsUI();
+    renderPokerBacks(5);
+    renderDicePlaceholder(3);
+    NET.deviceId = getDeviceId();
+    var savedRoom = '';
+    try{ savedRoom = localStorage.getItem('ds_room') || ''; }catch(e){}
+    if(/^\d{6}$/.test(savedRoom)) restoreRoom();
+    var isNative = !!(window.Capacitor || window.androidBridge ||
+      (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge));
+    if(isNative){
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+        navigator.serviceWorker.getRegistrations().then(function(regs){
+          for(var i=0;i<regs.length;i++) regs[i].unregister();
+        }).catch(function(){});
+      }
+    }else if('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')){
+      window.addEventListener('load', function(){
+        navigator.serviceWorker.register('./sw.js').catch(function(){});
+      });
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

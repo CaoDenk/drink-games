@@ -1,0 +1,8 @@
+{
+  "appId": "com.drink.shake",
+  "appName": "曹寨专用酒局摇一摇",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "酒局摇一摇 - 扑克骰子",
+  "short_name": "酒局摇一摇",
+  "description": "喝酒聚会必备：随机扑克牌与骰子，比手气定输赢",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0f2e",
+  "theme_color": "#1a0f2e",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

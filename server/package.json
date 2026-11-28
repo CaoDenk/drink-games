@@ -1,0 +1,20 @@
+{
+  "name": "drink-games-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "酒局摇一摇 · drink-games 联机后端",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "@fastify/jwt": "^10.0.0",
+    "@fastify/rate-limit": "^10.0.0",
+    "@fastify/websocket": "^11.0.0",
+    "better-sqlite3": "^13.0.0",
+    "fastify": "^5.0.0"
+  }
+}
