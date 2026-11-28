@@ -515,6 +515,17 @@ export class RoomManager {
     player.lastSeen = Date.now();
     this.userRoom.set(user.id, room.code);
 
+    let resumed = false;
+    if (room.round && room.round.waitingFor === user.id) {
+      resumed = true;
+      if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
+      room.round.reconnectTimer = null;
+      room.round.waitingFor = null;
+      room.round.waitUntil = null;
+      const idx = room.round.order ? room.round.order.indexOf(user.id) : -1;
+      if (idx >= 0) room.round.turnIndex = idx;
+    }
+
     if (room.hostTimer) {
       clearTimeout(room.hostTimer);
       room.hostTimer = null;
@@ -522,8 +533,9 @@ export class RoomManager {
     this.ensureHostOnline(room);
     this.scheduleCleanup(room);
     this.recomputeRound(room);
-    this.advanceTurn(room);
+    if (!resumed) this.advanceTurn(room);
     this.broadcastState(room);
+    if (resumed) this.broadcastRound(room);
     return room;
   }
 
@@ -537,8 +549,19 @@ export class RoomManager {
 
     player.socket = null;
     player.online = false;
+
+    const round = room.round;
+    if (round && round.status === 'collecting' && round.order && round.order.length) {
+      const idx = round.order.indexOf(userId);
+      if (idx === round.turnIndex && !round.waitingFor && this.isEligible(room, player)) {
+        round.waitingFor = userId;
+        round.waitUntil = Date.now() + 60000;
+        this.scheduleReconnectTimer(room, userId);
+        this.broadcastRound(room);
+      }
+    }
     this.recomputeRound(room);
-    this.advanceTurn(room);
+    if (!room.round || !room.round.waitingFor) this.advanceTurn(room);
     this.broadcastState(room);
 
     if (room.hostId === userId) {
@@ -563,6 +586,12 @@ export class RoomManager {
     room.players.delete(userId);
     this.userRoom.delete(userId);
     if (room.round && room.round.hands[userId]) delete room.round.hands[userId];
+    if (room.round && room.round.waitingFor === userId) {
+      if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
+      room.round.waitingFor = null;
+      room.round.waitUntil = null;
+      room.round.reconnectTimer = null;
+    }
     this.recomputeRound(room);
     this.advanceTurn(room);
     if (player.socket) {
@@ -628,6 +657,39 @@ export class RoomManager {
     room.loserCount = n;
     this.broadcastState(room);
     return room;
+  }
+
+  scheduleReconnectTimer(room, userId) {
+    const round = room.round;
+    if (!round) return;
+    if (round.reconnectTimer) clearTimeout(round.reconnectTimer);
+    round.reconnectTimer = setTimeout(() => {
+      const r = room.round;
+      if (!r || r.waitingFor !== userId || r.status !== 'collecting') return;
+      const p = room.players.get(userId);
+      if (p && p.online) {
+        r.waitingFor = null;
+        r.waitUntil = null;
+        return;
+      }
+      r.hands[userId] = {
+        userId,
+        name: p ? p.name : '玩家',
+        result: [],
+        revealed: true,
+        standing: true,
+        bust: false,
+        skipped: true,
+        at: Date.now()
+      };
+      r.waitingFor = null;
+      r.waitUntil = null;
+      r.reconnectTimer = null;
+      this.advanceTurn(room);
+      this.recomputeRound(room);
+      this.broadcastRound(room);
+    }, 60000);
+    round.reconnectTimer.unref?.();
   }
 
   startRound(code, userId) {
@@ -801,6 +863,7 @@ export class RoomManager {
   recomputeRound(room) {
     const round = room.round;
     if (!round || (round.status !== 'collecting' && round.status !== 'reveal')) return;
+    if (round.waitingFor) return;
     const online = [...room.players.values()].filter((p) => p.online);
     if (online.length === 0) return;
     const needsAction = (id) => {
@@ -834,6 +897,8 @@ export class RoomManager {
   finishRound(room) {
     const round = room.round;
     if (!round || round.persisted) return;
+    if (round.reconnectTimer) clearTimeout(round.reconnectTimer);
+    round.reconnectTimer = null;
     const outcome = computeOutcome(round);
     round.winnerIds = outcome.winnerIds;
     round.loserIds = outcome.loserIds;
@@ -929,6 +994,8 @@ export class RoomManager {
       order: (round.order || []).slice(),
       turnIndex: round.turnIndex ?? null,
       turnUserId: round.order ? (round.order[round.turnIndex] || null) : null,
+      waitingFor: round.waitingFor || null,
+      waitUntil: round.waitUntil || null,
       participants,
       hands
     };

@@ -723,7 +723,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 27;
+  var APP_VERSION_CODE = 28;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -877,6 +877,13 @@
       var el = document.getElementById(k + 'TurnBanner');
       if(!el) return;
       var round = NET.room && NET.room.round;
+      if(round && round.waitingFor){
+        var wp = NET.room.players.find(function(x){ return x.id === round.waitingFor; });
+        el.textContent = '等待 ' + (wp ? wp.name : '玩家') + ' 重连…';
+        el.className = 'turn-banner';
+        el.style.display = 'flex';
+        return;
+      }
       if(round && round.status === 'collecting' && round.turnUserId){
         var p = NET.room.players.find(function(x){ return x.id === round.turnUserId; });
         var isMe = !!(NET.user && round.turnUserId === NET.user.id);
@@ -1818,6 +1825,11 @@
       btn.textContent = '等待下一局';
       return;
     }
+    if(round && round.waitingFor){
+      btn.disabled = true;
+      btn.textContent = '等待玩家重连';
+      return;
+    }
     if(round && round.status === 'reveal'){
       standBtn && (standBtn.style.display = 'none');
       btn.disabled = true;
@@ -1957,7 +1969,10 @@
     var title = document.createElement('div');
     title.className = 'results-title';
     var turnName = '';
-    if(round.status === 'collecting' && round.turnUserId){
+    if(round.waitingFor){
+      var wp2 = NET.room.players.find(function(p){ return p.id === round.waitingFor; });
+      turnName = ' · 等待 ' + (wp2 ? wp2.name : '玩家') + ' 重连';
+    }else if(round.status === 'collecting' && round.turnUserId){
       var tp = NET.room.players.find(function(p){ return p.id === round.turnUserId; });
       if(tp) turnName = ' · 轮到 ' + tp.name;
     }
