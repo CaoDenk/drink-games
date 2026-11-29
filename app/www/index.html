@@ -316,6 +316,7 @@
   }
   .text-input::placeholder{color:rgba(255,255,255,.35);}
   .text-input:focus{border-color:rgba(255,211,106,.6);}
+  .nick-input{max-width:320px;margin:8px auto 0;padding:11px 14px;font-size:15px;}
   .code-input{letter-spacing:6px;font-weight:800;text-align:center;}
   .mini-btn{
     flex:0 0 auto;padding:14px 18px;border-radius:14px;border:none;
@@ -523,7 +524,10 @@
       <p>先取个名字，大家才能认出你</p>
     </div>
     <div class="field-label">你的昵称</div>
-    <input class="text-input" id="onboardingNickInput" maxlength="16" placeholder="输入昵称（最多16字）">
+    <div class="input-row" style="max-width:320px;margin:8px auto 0;">
+      <input class="text-input nick-input" id="onboardingNickInput" maxlength="16" placeholder="输入昵称（最多16字）">
+      <button class="mini-btn" id="randomNickBtn" title="换一个">换</button>
+    </div>
     <button class="start-btn" id="onboardingSaveBtn">进 入 游 戏</button>
     <div class="foot-hint">昵称保存在本机，下次打开自动使用</div>
   </section>
@@ -785,7 +789,7 @@
       <div class="field-label">选择头像</div>
       <div class="avatar-grid" id="profileAvatarGrid"></div>
       <div class="field-label">昵称</div>
-      <input class="text-input" id="profileNickInput" maxlength="16" placeholder="输入昵称">
+      <input class="text-input nick-input" id="profileNickInput" maxlength="16" placeholder="输入昵称">
       <button class="start-btn" id="profileSaveBtn" style="margin-top:14px;">保 存</button>
     </div>
   </div>
@@ -817,7 +821,7 @@
   <div class="modal-card">
     <div class="modal-head"><h3>修改昵称</h3><button class="modal-close" id="nickModalCloseBtn">×</button></div>
     <div class="modal-body">
-      <input class="text-input" id="nickModalInput" maxlength="16" placeholder="输入新昵称">
+      <input class="text-input nick-input" id="nickModalInput" maxlength="16" placeholder="输入新昵称">
       <button class="start-btn" id="nickModalSaveBtn" style="margin-top:14px;">保 存</button>
     </div>
   </div>
@@ -947,7 +951,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 44;
+  var APP_VERSION_CODE = 45;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1952,6 +1956,10 @@
       }).catch(function(){});
     }
     return true;
+  }
+
+  function randomNickname(){
+    return '玩家' + String(1000 + Math.floor(Math.random() * 9000));
   }
 
   function saveOnboardingNick(){
@@ -3600,6 +3608,10 @@
       closeSettings(); openAvatarModal();
     });
 
+    var randomNickBtn = document.getElementById('randomNickBtn');
+    if(randomNickBtn) randomNickBtn.addEventListener('click', function(){
+      document.getElementById('onboardingNickInput').value = randomNickname();
+    });
     var onboardingSaveBtn = document.getElementById('onboardingSaveBtn');
     if(onboardingSaveBtn) onboardingSaveBtn.addEventListener('click', saveOnboardingNick);
     var onboardingNickInput = document.getElementById('onboardingNickInput');
@@ -3820,6 +3832,8 @@
     var savedRoom = '';
     try{ savedRoom = localStorage.getItem('ds_room') || ''; }catch(e){}
     if(!nick){
+      var onboardingInput = document.getElementById('onboardingNickInput');
+      if(onboardingInput) onboardingInput.value = randomNickname();
       showPage('nickname');
     }else{
       showPage('home');
