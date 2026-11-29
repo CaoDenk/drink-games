@@ -452,6 +452,9 @@
   .history-empty{text-align:center;color:var(--muted);font-size:14px;padding:34px 0;}
   .history-round.clickable{cursor:pointer;}
   .history-round.clickable:active{background:rgba(255,211,106,.14);}
+  .settings-row{margin-bottom:8px;padding:12px;}
+  .settings-row .option-title{font-size:14px;}
+  .settings-row .option-desc{font-size:11px;}
   .share-code{text-align:center;font-size:30px;font-weight:900;letter-spacing:8px;color:var(--gold);margin:12px 0;}
   .share-qr{display:block;width:220px;height:220px;margin:0 auto;border-radius:14px;background:#fff;}
   .share-url{text-align:center;font-size:12px;color:var(--muted);word-break:break-all;margin:12px 0;}
@@ -601,6 +604,7 @@
       <h2 id="pokerTitle">扑克 · 5张</h2>
       <button class="top-icon" id="pokerHistoryBtn" title="历史记录">📜</button>
       <button class="top-icon" id="pokerHelpBtn" title="帮助">?</button>
+      <button class="top-icon" id="pokerSettingsBtn" title="设置">⚙️</button>
     </div>
     <div class="game-meta-bar">
       <span class="meta-room hide" id="pokerMetaRoom">房间 <b id="pokerRoomCode">------</b></span>
@@ -618,7 +622,6 @@
       <div class="pdk-trick" id="pdkTrick"></div>
     </div>
     <div class="round-results" id="pokerResults"></div>
-    <button class="history-link" id="pokerSwitchGameBtn" style="display:none;">切换游戏</button>
     <div class="card-action-row">
       <button class="start-btn" id="pokerStartBtn">发 牌</button>
       <button class="start-btn ghost" id="pokerStandBtn" style="display:none;">停 牌</button>
@@ -635,6 +638,7 @@
       <h2 id="diceTitle">骰子 · 3颗</h2>
       <button class="top-icon" id="diceHistoryBtn" title="历史记录">📜</button>
       <button class="top-icon" id="diceHelpBtn" title="帮助">?</button>
+      <button class="top-icon" id="diceSettingsBtn" title="设置">⚙️</button>
     </div>
     <div class="game-meta-bar">
       <span class="meta-room hide" id="diceMetaRoom">房间 <b id="diceRoomCode">------</b></span>
@@ -647,7 +651,6 @@
       <div class="dice-total" id="diceTotal">合计 — 点</div>
     </div>
     <div class="round-results" id="diceResults"></div>
-    <button class="history-link" id="diceSwitchGameBtn" style="display:none;">切换游戏</button>
     <button class="reveal-btn" id="diceRevealBtn" style="display:none;">亮 骰 给 所 有 人 看</button>
     <button class="start-btn" id="diceStartBtn">摇 一 摇</button>
   </section>
@@ -691,6 +694,7 @@
       <h2>房间</h2>
       <button class="top-icon" id="historyBtn" title="历史记录">📜</button>
       <button class="top-icon" id="shareRoomBtn" title="分享房间">📤</button>
+      <button class="top-icon" id="roomSettingsBtn" title="设置">⚙️</button>
     </div>
 
     <div class="room-code-card">
@@ -736,6 +740,21 @@
 </div>
 
 <button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>设置</h3><button class="modal-close" id="settingsCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="option-card settings-row" id="settingsSwitchGame"><div class="option-icon">🎮</div><div><div class="option-title">切换游戏</div><div class="option-desc">房主可选择其他玩法，下一局生效</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsHelp"><div class="option-icon">❓</div><div><div class="option-title">玩法帮助</div><div class="option-desc">查看当前玩法规则和牌型</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsHistory"><div class="option-icon">📜</div><div><div class="option-title">历史记录</div><div class="option-desc">查看每局结果和完整牌面</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsShare"><div class="option-icon">📤</div><div><div class="option-title">分享房间</div><div class="option-desc">二维码和邀请链接</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsVibrate"><div class="option-icon">📳</div><div><div class="option-title" id="vibrateTitle">轮到提醒：开</div><div class="option-desc">轮到你时震动并提示</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsUpdate"><div class="option-icon">⬆️</div><div><div class="option-title">检查更新</div><div class="option-desc">检查并安装最新版本</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsReset"><div class="option-icon">♻️</div><div><div class="option-title">重置记录</div><div class="option-desc">清空本地游玩次数</div></div><div class="option-arrow">›</div></div>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="shareModal">
   <div class="modal-card">
@@ -843,7 +862,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 40;
+  var APP_VERSION_CODE = 41;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -2528,6 +2547,27 @@
     wrap.appendChild(note);
   }
 
+  function closeSettings(){
+    var modal = document.getElementById('settingsModal');
+    if(modal) modal.classList.remove('show');
+  }
+
+  function openSettings(){
+    var modal = document.getElementById('settingsModal');
+    if(!modal) return;
+    var host = !!(NET.room && NET.room.you && NET.room.you.isHost);
+    var inRoom = !!NET.room;
+    var sw = document.getElementById('settingsSwitchGame');
+    if(sw) sw.style.display = host ? 'flex' : 'none';
+    var hist = document.getElementById('settingsHistory');
+    if(hist) hist.style.display = inRoom ? 'flex' : 'none';
+    var share = document.getElementById('settingsShare');
+    if(share) share.style.display = inRoom ? 'flex' : 'none';
+    var vt = document.getElementById('vibrateTitle');
+    if(vt) vt.textContent = '轮到提醒：' + (turnAlertEnabled ? '开' : '关');
+    modal.classList.add('show');
+  }
+
   function openGameSwitch(){
     if(!NET.room){ toast('先进入房间'); return; }
     if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以切换游戏'); return; }
@@ -2871,8 +2911,12 @@
   }
 
   var HISTORY_ROUNDS = [];
+  var TURN_ALERT_KEY = 'ds_turn_alert';
+  var turnAlertEnabled = true;
+  try{ turnAlertEnabled = localStorage.getItem(TURN_ALERT_KEY) !== '0'; }catch(e){}
 
   function playTurnAlert(){
+    if(!turnAlertEnabled) return;
     try{ if(navigator.vibrate) navigator.vibrate([120, 60, 120]); }catch(e){}
     try{
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -3146,6 +3190,42 @@
     if(pokerHelpBtn) pokerHelpBtn.addEventListener('click', openHelp);
     var diceHelpBtn = document.getElementById('diceHelpBtn');
     if(diceHelpBtn) diceHelpBtn.addEventListener('click', openHelp);
+
+    ['roomSettingsBtn','pokerSettingsBtn','diceSettingsBtn'].forEach(function(id){
+      var b = document.getElementById(id);
+      if(b) b.addEventListener('click', openSettings);
+    });
+    var settingsCloseBtn = document.getElementById('settingsCloseBtn');
+    if(settingsCloseBtn) settingsCloseBtn.addEventListener('click', closeSettings);
+    var settingsModal = document.getElementById('settingsModal');
+    if(settingsModal) settingsModal.addEventListener('click', function(e){
+      if(e.target === settingsModal) closeSettings();
+    });
+    var settingsSwitchGame = document.getElementById('settingsSwitchGame');
+    if(settingsSwitchGame) settingsSwitchGame.addEventListener('click', function(){ closeSettings(); openGameSwitch(); });
+    var settingsHelp = document.getElementById('settingsHelp');
+    if(settingsHelp) settingsHelp.addEventListener('click', function(){ closeSettings(); openHelp(); });
+    var settingsHistory = document.getElementById('settingsHistory');
+    if(settingsHistory) settingsHistory.addEventListener('click', function(){ closeSettings(); openHistory(); });
+    var settingsShare = document.getElementById('settingsShare');
+    if(settingsShare) settingsShare.addEventListener('click', function(){ closeSettings(); shareRoom(); });
+    var settingsVibrate = document.getElementById('settingsVibrate');
+    if(settingsVibrate) settingsVibrate.addEventListener('click', function(){
+      turnAlertEnabled = !turnAlertEnabled;
+      try{ localStorage.setItem(TURN_ALERT_KEY, turnAlertEnabled ? '1' : '0'); }catch(e){}
+      document.getElementById('vibrateTitle').textContent = '轮到提醒：' + (turnAlertEnabled ? '开' : '关');
+    });
+    var settingsUpdate = document.getElementById('settingsUpdate');
+    if(settingsUpdate) settingsUpdate.addEventListener('click', function(){ closeSettings(); checkUpdate(true); });
+    var settingsReset = document.getElementById('settingsReset');
+    if(settingsReset) settingsReset.addEventListener('click', function(){
+      closeSettings();
+      showConfirm('重置记录', '确定要清空所有次数记录吗？', function(){
+        counts = defaults();
+        saveCounts();
+        refreshCountsUI();
+      });
+    });
 
     var checkUpdateBtn = document.getElementById('checkUpdateBtn');
     if(checkUpdateBtn) checkUpdateBtn.addEventListener('click', function(){ checkUpdate(true); });
