@@ -196,6 +196,17 @@ app.get('/api/rooms/:code', { preHandler: [app.authenticate] }, async (req) => {
 });
 
 app.post(
+  '/api/rooms/:code/reveal-table',
+  { preHandler: [app.authenticate] },
+  async (req) => {
+    const code = String(req.params.code || '');
+    if (!CODE_RE.test(code)) throw httpError(400, '房间号是 6 位数字');
+    const round = rooms.revealTable(code, req.currentUser.id);
+    return { round };
+  }
+);
+
+app.post(
   '/api/rooms/:code/pick',
   { preHandler: [app.authenticate], config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
   async (req) => {
@@ -425,6 +436,11 @@ app.get('/ws', { websocket: true }, (socket) => {
         case 'draw': {
           if (!roomCode) throw httpError(400, '还没有进入房间');
           rooms.draw(roomCode, user.id);
+          break;
+        }
+        case 'reveal_table': {
+          if (!roomCode) throw httpError(400, '还没有进入房间');
+          rooms.revealTable(roomCode, user.id);
           break;
         }
         case 'pick': {

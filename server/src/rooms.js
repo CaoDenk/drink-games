@@ -880,6 +880,7 @@ export class RoomManager {
     if (type === 'meinvchanshen') {
       room.round.table = room.round.deck.splice(0, 3);
       room.round.tableHistory = [[], [], []];
+      room.round.tableRevealed = true;
       room.round.picks = [];
     }
 
@@ -1153,6 +1154,19 @@ export class RoomManager {
     return null;
   }
 
+  revealTable(code, userId) {
+    const room = this.getForUser(code, userId);
+    const round = room.round;
+    if (!round || round.status !== 'collecting') throw httpError(409, '本局已结束');
+    if (round.game !== 'meinvchanshen') throw httpError(400, '当前玩法无需亮牌');
+    if (!this.isEligible(room, room.players.get(userId))) throw httpError(409, '你是本局中途加入，请等下一局');
+    if (!round.tableRevealed) {
+      round.tableRevealed = true;
+      this.broadcastRound(room);
+    }
+    return this.publicRound(round, userId);
+  }
+
   pick(code, userId, index) {
     const room = this.getForUser(code, userId);
     const round = room.round;
@@ -1181,6 +1195,7 @@ export class RoomManager {
     if (!round.tableHistory) round.tableHistory = [[], [], []];
     if (!round.tableHistory[idx]) round.tableHistory[idx] = [];
     round.tableHistory[idx].push(chosen);
+    if (round.tableHistory[idx].length > 4) round.tableHistory[idx].shift();
     round.table[idx] = drawn;
     const player = room.players.get(userId);
     round.picks.push({
@@ -1386,6 +1401,7 @@ export class RoomManager {
       passed: round.passed || {},
       table: round.table || [],
       tableHistory: round.tableHistory || [],
+      tableRevealed: !!round.tableRevealed,
       picks: round.picks || [],
       participants,
       hands
