@@ -412,7 +412,7 @@ function computeOutcome(round) {
       .sort((a, b) => a.remaining - b.remaining);
     const winnerIds = entries.filter((e) => e.remaining === 0).map((e) => e.hand.userId);
     const ranking = entries.map((e, i) => ({
-      userId:e.hand.userId, name:e.hand.name, rank:i+1, label:'剩 ' + e.remaining + ' 张'
+      userId:e.hand.userId, name:e.hand.name, avatar:e.hand.avatar || '', rank:i+1, label:'剩 ' + e.remaining + ' 张'
     }));
     const count = round.loserCount || 0;
     const loserIds = count === 0 ? [] : entries.slice(-count).map((e) => e.hand.userId);
@@ -442,6 +442,7 @@ function computeOutcome(round) {
   const ranking = entries.map((e) => ({
     userId: e.hand.userId,
     name: e.hand.name,
+    avatar: e.hand.avatar || '',
     rank: e.rank,
     label: handTotalLabel(round.game, e.hand)
   }));
@@ -548,6 +549,7 @@ export class RoomManager {
     room.players.set(user.id, {
       id: user.id,
       name: user.name,
+      avatar: user.avatar || '',
       online: false,
       joinedAt: Date.now(),
       socket: null,
@@ -831,7 +833,13 @@ export class RoomManager {
     const room = this.getForUser(code, userId);
     if (room.hostId !== userId) throw httpError(403, '只有房主可以开始游戏');
     if (room.round && room.round.status !== 'done') {
-      throw httpError(409, '本局还没结束');
+      if (room.round.status === 'reveal' && (room.round.game === 'poker' || room.round.game === 'dice')) {
+        if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
+        room.round.status = 'done';
+        this.finishRound(room);
+      } else {
+        throw httpError(409, '本局还没结束');
+      }
     }
     if (room.round && room.round.status === 'done' && JUDGED_GAMES.has(room.round.game)) {
       const unrevealed = Object.values(room.round.hands).filter((h) => !h.revealed);
@@ -862,7 +870,7 @@ export class RoomManager {
       winnerIds: [],
       loserIds: [],
       ranking: [],
-      participants: [...room.players.values()].map((p) => ({ id: p.id, name: p.name })),
+      participants: [...room.players.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '' })),
       byId: userId,
       at: Date.now(),
       persisted: false
@@ -885,6 +893,7 @@ export class RoomManager {
         const hand = {
           userId:id,
           name:room.players.get(id)?.name || '玩家',
+          avatar:room.players.get(id)?.avatar || '',
           result:room.round.deck.splice(0, count),
           revealed:false,
           standing:true,
@@ -910,6 +919,7 @@ export class RoomManager {
         const hand = {
           userId:id,
           name:room.players.get(id)?.name || '玩家',
+          avatar:room.players.get(id)?.avatar || '',
           result:room.round.deck.splice(0, n),
           revealed:false,
           standing:false,
@@ -938,6 +948,7 @@ export class RoomManager {
         const hand = {
           userId:id,
           name:room.players.get(id)?.name || '玩家',
+          avatar:room.players.get(id)?.avatar || '',
           result:deck.splice(0, n),
           revealed:false,
           standing:false,
@@ -1000,6 +1011,7 @@ export class RoomManager {
     const hand = {
       userId,
       name: player.name,
+      avatar: player.avatar || '',
       result,
       revealed: false,
       standing: false,
@@ -1131,6 +1143,17 @@ export class RoomManager {
     return this.publicRound(round, userId);
   }
 
+  finishCustomIfReady(room) {
+    const round = room.round;
+    if (!round || round.status !== 'reveal' || round.persisted) return;
+    if (round.game !== 'poker' && round.game !== 'dice') return;
+    const allRevealed = Object.values(round.hands).every((h) => !!h.revealed);
+    if (!allRevealed) return;
+    round.status = 'done';
+    this.finishRound(room);
+    this.broadcastRound(room);
+  }
+
   reveal(code, userId) {
     const room = this.getForUser(code, userId);
     const round = room.round;
@@ -1150,6 +1173,7 @@ export class RoomManager {
     if (!hand.revealed) {
       hand.revealed = true;
       this.recomputeRound(room);
+      this.finishCustomIfReady(room);
       this.broadcastRound(room);
     }
     return this.publicRound(round, userId);
@@ -1191,8 +1215,7 @@ export class RoomManager {
           round.status = 'reveal';
         }
       } else {
-        round.status = 'done';
-        this.finishRound(room);
+        if (round.status !== 'reveal') round.status = 'reveal';
       }
     }
   }
@@ -1242,7 +1265,8 @@ export class RoomManager {
     }
     room.starterId = nextStarter;
 
-    room.history.unshift(this.publicRound(round, null, round.game !== 'paodekuai'));
+    room.history.unshift(this.publicRound(round, null,
+      JUDGED_GAMES.has(round.game) && round.game !== 'paodekuai'));
     if (room.history.length > 100) room.history.pop();
   }
 
@@ -1253,16 +1277,16 @@ export class RoomManager {
 
   publicRound(round, viewerId, forceReveal) {
     if (!round) return null;
-    const participants = (round.participants || []).map((p) => ({ id: p.id, name: p.name }));
+    const participants = (round.participants || []).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '' }));
     const seen = new Set(participants.map((p) => p.id));
     const hands = Object.values(round.hands).map((h) => {
-      const autoReveal = (round.status === 'done' || round.status === 'reveal') &&
-        (round.game === 'poker' || round.game === 'dice');
+      const autoReveal = false;
       const revealed = !!forceReveal || !!h.revealed || autoReveal;
       const canSee = revealed || h.userId === viewerId;
       return {
         userId: h.userId,
         name: h.name,
+        avatar: h.avatar || '',
         result: canSee ? h.result : null,
         revealed,
         standing: !!h.standing,
@@ -1282,7 +1306,7 @@ export class RoomManager {
     });
     for (const hand of hands) {
       if (!seen.has(hand.userId)) {
-        participants.push({ id: hand.userId, name: hand.name });
+        participants.push({ id: hand.userId, name: hand.name, avatar: hand.avatar || '' });
         seen.add(hand.userId);
       }
     }
@@ -1328,6 +1352,23 @@ export class RoomManager {
     this.broadcastState(room);
   }
 
+  updateAvatar(userId, avatar) {
+    const code = this.userRoom.get(userId);
+    if (!code) return;
+    const room = this.rooms.get(code);
+    if (!room) return;
+    const player = room.players.get(userId);
+    if (!player) return;
+    player.avatar = avatar;
+    if (room.round && room.round.hands[userId]) room.round.hands[userId].avatar = avatar;
+    if (room.round && room.round.participants) {
+      for (const participant of room.round.participants) {
+        if (participant.id === userId) participant.avatar = avatar;
+      }
+    }
+    this.broadcastState(room);
+  }
+
   snapshot(room, viewerId) {
     return {
       code: room.code,
@@ -1345,6 +1386,7 @@ export class RoomManager {
         .map((p) => ({
           id: p.id,
           name: p.name,
+          avatar: p.avatar || '',
           online: p.online,
           isHost: p.id === room.hostId,
           waitingNextRound: room.roundNo < (p.waitUntilRound || 0)

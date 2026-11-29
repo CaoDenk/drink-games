@@ -45,12 +45,13 @@ const app = Fastify({
 });
 const rooms = new RoomManager(db, app.log);
 
-const selectUser = db.prepare('SELECT id, name, created_at FROM users WHERE id = ?');
+const selectUser = db.prepare('SELECT id, name, avatar, created_at FROM users WHERE id = ?');
 const touchUser = db.prepare('UPDATE users SET last_seen = ? WHERE id = ?');
 const insertUser = db.prepare(
-  'INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)'
+  'INSERT INTO users (id, name, avatar, created_at, last_seen) VALUES (?, ?, ?, ?, ?)'
 );
 const updateName = db.prepare('UPDATE users SET name = ? WHERE id = ?');
+const updateAvatar = db.prepare('UPDATE users SET avatar = ? WHERE id = ?');
 
 function getUser(id) {
   return selectUser.get(id);
@@ -70,7 +71,7 @@ app.decorate('authenticate', async function authenticate(req, reply) {
   const user = getUser(req.user.sub);
   if (!user) return reply.code(401).send({ error: '用户不存在' });
   touchUser.run(Date.now(), user.id);
-  req.currentUser = { id: user.id, name: user.name, createdAt: user.created_at };
+  req.currentUser = { id: user.id, name: user.name, avatar: user.avatar || '', createdAt: user.created_at };
 });
 
 app.setErrorHandler((err, req, reply) => {
@@ -115,6 +116,7 @@ app.post(
   { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
   async (req, reply) => {
     const deviceId = req.body && req.body.deviceId;
+    const avatar = String((req.body && req.body.avatar) || '').slice(0, 8);
     if (typeof deviceId !== 'string' || !UUID_RE.test(deviceId)) {
       return reply.code(400).send({ error: 'deviceId 格式不正确' });
     }
@@ -123,15 +125,15 @@ app.post(
     let user = getUser(id);
     if (!user) {
       const name = '玩家' + id.slice(0, 4).toUpperCase();
-      insertUser.run(id, name, now, now);
-      user = { id, name, created_at: now };
+      insertUser.run(id, name, avatar, now, now);
+      user = { id, name, avatar, created_at: now };
     } else {
       touchUser.run(now, id);
     }
     const token = app.jwt.sign({ sub: id }, { expiresIn: process.env.TOKEN_TTL || '30d' });
     reply.send({
       token,
-      user: { id: user.id, name: user.name, createdAt: user.created_at }
+      user: { id: user.id, name: user.name, avatar: user.avatar || '', createdAt: user.created_at }
     });
   }
 );
@@ -145,10 +147,18 @@ app.patch(
   { preHandler: [app.authenticate], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
   async (req, reply) => {
     const name = sanitizeName(req.body && req.body.name);
-    if (!name) return reply.code(400).send({ error: '昵称不能为空，最多 16 个字' });
-    updateName.run(name, req.currentUser.id);
-    rooms.renameUser(req.currentUser.id, name);
-    reply.send({ user: { ...req.currentUser, name } });
+    const avatar = req.body && req.body.avatar != null
+      ? String(req.body.avatar).slice(0, 8) : null;
+    if (!name && avatar == null) return reply.code(400).send({ error: '资料不能为空' });
+    if (name) {
+      updateName.run(name, req.currentUser.id);
+      rooms.renameUser(req.currentUser.id, name);
+    }
+    if (avatar != null) {
+      updateAvatar.run(avatar, req.currentUser.id);
+      rooms.updateAvatar(req.currentUser.id, avatar);
+    }
+    reply.send({ user: { ...req.currentUser, ...(name ? { name } : {}), ...(avatar != null ? { avatar } : {}) } });
   }
 );
 
@@ -366,7 +376,7 @@ app.get('/ws', { websocket: true }, (socket) => {
       }
       authed = true;
       clearTimeout(authTimer);
-      reply({ type: 'ready', user: { id: user.id, name: user.name } });
+      reply({ type: 'ready', user: { id: user.id, name: user.name, avatar: user.avatar || '' } });
       return;
     }
 
@@ -376,7 +386,7 @@ app.get('/ws', { websocket: true }, (socket) => {
           const code = String(msg.code || '');
           if (!CODE_RE.test(code)) throw httpError(400, '房间号是 6 位数字');
           roomCode = code;
-          const room = rooms.attach(code, { id: user.id, name: user.name }, socket);
+          const room = rooms.attach(code, { id: user.id, name: user.name, avatar: user.avatar || '' }, socket);
           reply({ type: 'joined', room: rooms.snapshot(room, user.id) });
           break;
         }

@@ -28,5 +28,9 @@ export function createDb(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_rounds_room ON rounds(room_code);
     CREATE INDEX IF NOT EXISTS idx_rounds_host ON rounds(host_id);
   `);
+  const cols = db.pragma('table_info(users)');
+  if (!cols.some((c) => c.name === 'avatar')) {
+    db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+  }
   return db;
 }

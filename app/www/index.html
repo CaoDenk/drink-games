@@ -112,6 +112,21 @@
     color:var(--muted);font-size:13px;
   }
   .home-footer b{color:var(--gold);font-size:16px;}
+  .home-profile{
+    display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:16px;
+    border-radius:18px;background:var(--card-bg);border:1px solid var(--card-border);cursor:pointer;
+  }
+  .home-avatar{
+    width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;
+    font-size:24px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;font-weight:900;
+  }
+  .home-profile-name{font-size:16px;font-weight:800;}
+  .home-profile-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+  .stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px;}
+  .stats-item{padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;}
+  .stats-item b{color:var(--gold);font-size:16px;}
+  .avatar-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .avatar-grid button{font-size:26px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);cursor:pointer;}
   .reset-btn{
     background:rgba(255,255,255,.08);color:var(--muted);
     border:1px solid rgba(255,255,255,.14);
@@ -145,6 +160,10 @@
   .turn-banner.me{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;}
   .result-row.current{background:rgba(255,211,106,.1);border-radius:10px;}
   .result-name.clickable{cursor:pointer;color:var(--gold);text-decoration:underline dotted;}
+  .row-avatar{
+    width:22px;height:22px;flex:0 0 22px;border-radius:50%;display:grid;place-items:center;
+    font-size:13px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#2a1600;font-weight:900;
+  }
   .hand-cards{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;}
   .hand-cards .mini-card{font-size:16px;padding:5px 9px;}
   .back-to-game{
@@ -496,12 +515,32 @@
 <body>
 <div id="app">
 
+  <!-- 首次进入：设置昵称 -->
+  <section id="page-nickname" class="page">
+    <div class="hero">
+      <div class="hero-icon">🎴</div>
+      <h1>喝酒游戏</h1>
+      <p>先取个名字，大家才能认出你</p>
+    </div>
+    <div class="field-label">你的昵称</div>
+    <input class="text-input" id="onboardingNickInput" maxlength="16" placeholder="输入昵称（最多16字）">
+    <button class="start-btn" id="onboardingSaveBtn">进 入 游 戏</button>
+    <div class="foot-hint">昵称保存在本机，下次打开自动使用</div>
+  </section>
+
   <!-- 首页 -->
-  <section id="page-home" class="page active">
+  <section id="page-home" class="page">
     <div class="hero">
       <div class="hero-icon">🍻</div>
       <h1>酒局摇一摇</h1>
       <p>开视频 · 比手气 · 谁输谁喝</p>
+    </div>
+    <div class="home-profile" id="homeProfile">
+      <div class="home-avatar" id="homeAvatar">🍻</div>
+      <div>
+        <div class="home-profile-name" id="homeProfileName">玩家</div>
+        <div class="home-profile-sub">点击修改头像和昵称</div>
+      </div>
     </div>
     <div class="option-card" id="onlineEntry">
       <div class="option-icon">🌐</div>
@@ -520,8 +559,6 @@
       <div class="option-arrow">›</div>
     </div>
     <div class="home-footer">
-      <span>累计已玩 <b id="totalCount">0</b> 局</span>
-      <button class="reset-btn" id="resetBtn">重置记录</button>
       <button class="reset-btn" id="checkUpdateBtn">检查更新</button>
     </div>
   </section>
@@ -741,10 +778,58 @@
 
 <button class="back-to-game" id="backToGameBtn" style="display:none;">回到游戏</button>
 
+<div class="modal" id="profileModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>编辑资料</h3><button class="modal-close" id="profileCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="field-label">选择头像</div>
+      <div class="avatar-grid" id="profileAvatarGrid"></div>
+      <div class="field-label">昵称</div>
+      <input class="text-input" id="profileNickInput" maxlength="16" placeholder="输入昵称">
+      <button class="start-btn" id="profileSaveBtn" style="margin-top:14px;">保 存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="statsModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>我的战绩</h3><button class="modal-close" id="statsCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="home-avatar" id="statsAvatar" style="margin:0 auto 12px;">🍻</div>
+      <div style="text-align:center;font-size:18px;font-weight:800;" id="statsName">玩家</div>
+      <div style="text-align:center;margin:10px 0;">累计 <b id="totalCount">0</b> 局</div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <button class="start-btn" id="statsAvatarBtn" style="margin-top:16px;">更 换 头 像</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="avatarModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>选择头像</h3><button class="modal-close" id="avatarCloseBtn">×</button></div>
+    <div class="modal-body">
+      <div class="avatar-grid" id="avatarGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="nickModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>修改昵称</h3><button class="modal-close" id="nickModalCloseBtn">×</button></div>
+    <div class="modal-body">
+      <input class="text-input" id="nickModalInput" maxlength="16" placeholder="输入新昵称">
+      <button class="start-btn" id="nickModalSaveBtn" style="margin-top:14px;">保 存</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="settingsModal">
   <div class="modal-card">
     <div class="modal-head"><h3>设置</h3><button class="modal-close" id="settingsCloseBtn">×</button></div>
     <div class="modal-body">
+      <div class="option-card settings-row" id="settingsStats"><div class="option-icon">📊</div><div><div class="option-title">我的战绩</div><div class="option-desc">累计局数与各玩法统计</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsAvatar"><div class="option-icon" id="settingsAvatarIcon">🍻</div><div><div class="option-title">更换头像</div><div class="option-desc">选一个你喜欢的头像</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsNickname"><div class="option-icon">👤</div><div><div class="option-title" id="settingsNicknameTitle">修改昵称</div><div class="option-desc">改显示在其他玩家面前的名字</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsSwitchGame"><div class="option-icon">🎮</div><div><div class="option-title">切换游戏</div><div class="option-desc">房主可选择其他玩法，下一局生效</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsHelp"><div class="option-icon">❓</div><div><div class="option-title">玩法帮助</div><div class="option-desc">查看当前玩法规则和牌型</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsHistory"><div class="option-icon">📜</div><div><div class="option-title">历史记录</div><div class="option-desc">查看每局结果和完整牌面</div></div><div class="option-arrow">›</div></div>
@@ -862,7 +947,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 43;
+  var APP_VERSION_CODE = 44;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1669,7 +1754,7 @@
     try{ localStorage.removeItem('ds_token'); }catch(e){}
     return api('/api/auth/guest', {
       method: 'POST',
-      body: { deviceId: NET.deviceId }
+      body: { deviceId: NET.deviceId, avatar: getAvatar() }
     }).then(function(d){
       NET.token = d.token;
       NET.user = d.user;
@@ -1726,7 +1811,180 @@
     nameEl.textContent = u ? u.name : '游客';
     idEl.textContent = u ? ('游客 ID · ' + u.id.slice(0, 8).toUpperCase()) : '首次进入会自动创建身份';
     var nick = document.getElementById('nickInput');
-    if(u && document.activeElement !== nick) nick.value = u.name;
+    if(nick && document.activeElement !== nick) nick.value = getNickname() || (u ? u.name : '');
+  }
+
+  var AVATAR_KEY = 'ds_avatar';
+  var AVATARS = ['🍻','🍺','🥂','🎲','🃏','🐂','👑','💥','♠️','🏃','🎯','😎'];
+
+  function getAvatar(){
+    var a = '';
+    try{ a = localStorage.getItem(AVATAR_KEY) || ''; }catch(e){}
+    if(a && AVATARS.indexOf(a) >= 0) return a;
+    a = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+    try{ localStorage.setItem(AVATAR_KEY, a); }catch(e){}
+    return a;
+  }
+
+  function setAvatar(a){
+    if(AVATARS.indexOf(a) < 0) return;
+    try{ localStorage.setItem(AVATAR_KEY, a); }catch(e){}
+    if(NET.token){
+      authedApi('/api/me', { method:'PATCH', body:{ avatar:a } }).then(function(d){
+        NET.user = d.user;
+      }).catch(function(){});
+    }
+    renderHomeProfile();
+    var si = document.getElementById('settingsAvatarIcon');
+    if(si) si.textContent = a;
+    var sa = document.getElementById('statsAvatar');
+    if(sa) sa.textContent = a;
+  }
+
+  function renderHomeProfile(){
+    var a = getAvatar();
+    var ha = document.getElementById('homeAvatar');
+    if(ha) ha.textContent = a;
+    var si = document.getElementById('settingsAvatarIcon');
+    if(si) si.textContent = a;
+    var hn = document.getElementById('homeProfileName');
+    if(hn) hn.textContent = getNickname() || (NET.user && NET.user.name) || '玩家';
+    var sn = document.getElementById('statsName');
+    if(sn) sn.textContent = getNickname() || (NET.user && NET.user.name) || '玩家';
+    var sa = document.getElementById('statsAvatar');
+    if(sa) sa.textContent = a;
+  }
+
+  var profileAvatarChoice = '';
+
+  function openProfileModal(){
+    profileAvatarChoice = getAvatar();
+    var grid = document.getElementById('profileAvatarGrid');
+    grid.innerHTML = '';
+    AVATARS.forEach(function(a){
+      var b = document.createElement('button');
+      b.textContent = a;
+      if(a === profileAvatarChoice) b.style.borderColor = 'var(--gold)';
+      b.onclick = function(){
+        profileAvatarChoice = a;
+        Array.prototype.forEach.call(grid.children, function(x){ x.style.borderColor = ''; });
+        b.style.borderColor = 'var(--gold)';
+      };
+      grid.appendChild(b);
+    });
+    document.getElementById('profileNickInput').value = getNickname() || (NET.user && NET.user.name) || '';
+    document.getElementById('profileModal').classList.add('show');
+  }
+
+  function saveProfile(){
+    var name = (document.getElementById('profileNickInput').value || '').trim();
+    if(!name){ toast('昵称不能为空'); return; }
+    setNickname(name);
+    setAvatar(profileAvatarChoice || getAvatar());
+    document.getElementById('profileModal').classList.remove('show');
+    renderHomeProfile();
+    toast('资料已保存');
+  }
+
+  function openStatsModal(){
+    renderHomeProfile();
+    var grid = document.getElementById('statsGrid');
+    grid.innerHTML = '';
+    var list = [
+      ['niuniu','斗牛'], ['tenhalf','10点半'], ['blackjack','21点'],
+      ['zhajinhua','炸金花'], ['sangong','三公'], ['suoha','梭哈'],
+      ['paodekuai','跑得快'], ['poker','自由扑克'], ['dice','骰子']
+    ];
+    list.forEach(function(item){
+      var key = item[0];
+      var n = counts[key] || 0;
+      if(key === 'poker'){
+        for(var i=1;i<=20;i++) n += (counts['poker'+i] || 0);
+        n -= counts['poker'] || 0;
+      }
+      if(key === 'dice'){
+        for(var j=1;j<=20;j++) n += (counts['dice'+j] || 0);
+        n -= counts['dice'] || 0;
+      }
+      var box = document.createElement('div');
+      box.className = 'stats-item';
+      box.textContent = item[1] + ' · ';
+      var b = document.createElement('b');
+      b.textContent = n;
+      box.appendChild(b);
+      grid.appendChild(box);
+    });
+    document.getElementById('statsModal').classList.add('show');
+  }
+
+  function openAvatarModal(){
+    var grid = document.getElementById('avatarGrid');
+    grid.innerHTML = '';
+    var current = getAvatar();
+    AVATARS.forEach(function(a){
+      var b = document.createElement('button');
+      b.textContent = a;
+      if(a === current) b.style.borderColor = 'var(--gold)';
+      b.onclick = function(){ setAvatar(a); document.getElementById('avatarModal').classList.remove('show'); };
+      grid.appendChild(b);
+    });
+    document.getElementById('avatarModal').classList.add('show');
+  }
+
+  var NICK_KEY = 'ds_nickname';
+
+  function getNickname(){
+    try{ return localStorage.getItem(NICK_KEY) || ''; }catch(e){ return ''; }
+  }
+
+  function setNickname(name){
+    var clean = (name || '').trim().slice(0, 16);
+    if(!clean) return false;
+    try{ localStorage.setItem(NICK_KEY, clean); }catch(e){}
+    var title = document.getElementById('settingsNicknameTitle');
+    if(title) title.textContent = '昵称：' + clean;
+    renderHomeProfile();
+    if(NET.token){
+      authedApi('/api/me', { method:'PATCH', body:{ name:clean } }).then(function(d){
+        NET.user = d.user;
+        renderProfile();
+        renderHomeProfile();
+      }).catch(function(){});
+    }
+    return true;
+  }
+
+  function saveOnboardingNick(){
+    var input = document.getElementById('onboardingNickInput');
+    var name = (input && input.value || '').trim();
+    if(!name){ toast('请输入昵称'); return; }
+    try{ localStorage.setItem(NICK_KEY, name.slice(0,16)); }catch(e){}
+    var title = document.getElementById('settingsNicknameTitle');
+    if(title) title.textContent = '昵称：' + name.slice(0,16);
+    showPage('home');
+    ensureAuth().then(function(){
+      setNickname(name);
+      var savedRoom = '';
+      try{ savedRoom = localStorage.getItem('ds_room') || ''; }catch(e){}
+      if(/^\d{6}$/.test(savedRoom)) restoreRoom();
+    }).catch(function(){});
+  }
+
+  function openNickModal(){
+    var input = document.getElementById('nickModalInput');
+    if(input) input.value = getNickname() || (NET.user && NET.user.name) || '';
+    document.getElementById('nickModal').classList.add('show');
+  }
+
+  function saveModalNick(){
+    var input = document.getElementById('nickModalInput');
+    var name = (input && input.value || '').trim();
+    if(!name){ toast('昵称不能为空'); return; }
+    setNickname(name);
+    var onlineInput = document.getElementById('nickInput');
+    if(onlineInput) onlineInput.value = name;
+    document.getElementById('nickModal').classList.remove('show');
+    toast('昵称已更新');
   }
 
   function openOnlinePage(){
@@ -1746,11 +2004,10 @@
     var nick = document.getElementById('nickInput');
     var name = (nick.value || '').trim();
     if(!name){ toast('昵称不能为空'); return; }
-    authedApi('/api/me', { method:'PATCH', body:{ name:name } }).then(function(d){
-      NET.user = d.user;
-      renderProfile();
-      toast('昵称已更新');
-    }).catch(showErr);
+    setNickname(name);
+    nick.value = name;
+    renderProfile();
+    toast('昵称已更新');
   }
 
   function createRoom(){
@@ -1910,7 +2167,19 @@
       }
     }
     if(round && round.status === 'reveal'){
-      toast(myHand && !myHand.revealed ? '请点亮牌按钮亮牌' : '等待所有人亮牌后结算');
+      var customGame = (round.game === 'poker' || round.game === 'dice');
+      if(customGame && NET.room.you && NET.room.you.isHost){
+        if(roundAllRevealed(round)){
+          sendWS({ type:'start_round' });
+        }else{
+          showConfirm('开始下一局', '还有玩家未亮牌，确定进入下一局吗？', function(){
+            sendWS({ type:'start_round' });
+          });
+        }
+      }else{
+        toast(customGame ? '房主可决定何时开下一局' :
+          (myHand && !myHand.revealed ? '请点亮牌按钮亮牌' : '等待所有人亮牌后结算'));
+      }
       return;
     }
     if(round && round.status === 'collecting'){
@@ -2047,8 +2316,14 @@
     }
     if(round && round.status === 'reveal'){
       standBtn && (standBtn.style.display = 'none');
-      btn.disabled = true;
-      btn.textContent = '等待大家亮牌';
+      var customGame = (type === 'poker' || type === 'dice');
+      if(customGame && isHost){
+        btn.disabled = false;
+        btn.textContent = '开 始 下 一 局';
+      }else{
+        btn.disabled = true;
+        btn.textContent = '等待大家亮牌';
+      }
       return;
     }
     var notTurn = collecting && round.turnUserId && NET.user && round.turnUserId !== NET.user.id;
@@ -2371,7 +2646,7 @@
       toast(round.game === 'paodekuai' ? '跑得快不显示其他玩家的手牌' : '该玩家还未亮牌');
       return;
     }
-    document.getElementById('handModalTitle').textContent = hand.name + ' 的手牌';
+    document.getElementById('handModalTitle').textContent = (hand.avatar || '') + ' ' + hand.name + ' 的手牌';
     var cards = document.getElementById('handModalCards');
     cards.innerHTML = '';
     if(round.game === 'dice'){
@@ -2389,6 +2664,13 @@
     if(hand.handLabel) parts.push(hand.handLabel);
     tip.textContent = parts.join(' · ');
     document.getElementById('handModal').classList.add('show');
+  }
+
+  function makeRowAvatar(avatar, name){
+    var el = document.createElement('span');
+    el.className = 'row-avatar';
+    el.textContent = avatar || Array.from(name || '?')[0];
+    return el;
   }
 
   function renderRoundResults(round){
@@ -2471,6 +2753,7 @@
       nm.className = 'result-name' + (hand && hand.result ? ' clickable' : '');
       if(hand && hand.result) nm.setAttribute('data-hand-user', p.id);
       nm.textContent = p.name + (NET.user && p.id === NET.user.id ? '（我）' : '');
+      row.appendChild(makeRowAvatar(hand ? hand.avatar : (p.avatar || ''), p.name));
 
       var val = document.createElement('span');
       val.className = 'result-value';
@@ -2520,6 +2803,7 @@
         var wnm = document.createElement('span');
         wnm.className = 'result-name';
         wnm.textContent = p.name + (NET.user && p.id === NET.user.id ? '（我）' : '');
+        wrow.appendChild(makeRowAvatar(p.avatar || '', p.name));
         var wval = document.createElement('span');
         wval.className = 'result-value';
         wval.textContent = '等待下一局';
@@ -2534,6 +2818,8 @@
     note.className = 'results-note';
     if(round.game === 'paodekuai' && round.status === 'collecting'){
       note.textContent = '选牌出牌，不能出就点不出；先出完的人赢';
+    }else if(round.status === 'reveal' && (round.game === 'poker' || round.game === 'dice')){
+      note.textContent = '可主动亮牌；房主也可直接开下一局，未亮牌的人看不到';
     }else if(round.status === 'reveal'){
       note.textContent = isJudgedGame(round.game) ? '有人还没亮牌，全部亮完才结算' : '全部发完，查看大家的牌';
     }else if(round.status === 'done' && (round.game === 'tenhalf' || round.game === 'blackjack') && !roundAllRevealed(round)){
@@ -2697,10 +2983,12 @@
         var nm = document.createElement('span');
         nm.className = 'history-name';
         nm.textContent = p.name;
+        row.appendChild(makeRowAvatar(p.avatar || (hand && hand.avatar) || '', p.name));
         var val = document.createElement('span');
         val.className = 'history-value';
         if(!hand || !hand.result){
-          val.textContent = (round.game === 'paodekuai' && hand)
+          if(hand && !hand.result) val.textContent = '未亮牌';
+          else val.textContent = (round.game === 'paodekuai' && hand)
             ? ('剩 ' + (hand.cardCount || 0) + ' 张') : '未发牌';
         }else if(round.game === 'dice'){
           var sum = 0;
@@ -2749,7 +3037,7 @@
 
       var av = document.createElement('div');
       av.className = 'player-avatar';
-      av.textContent = Array.from(p.name || '?')[0];
+      av.textContent = p.avatar || Array.from(p.name || '?')[0];
 
       var nm = document.createElement('div');
       nm.className = 'player-name';
@@ -2893,6 +3181,7 @@
       var nm = document.createElement('span');
       nm.className = 'result-name';
       nm.textContent = '第' + r.rank + '名 · ' + r.name;
+      row.appendChild(makeRowAvatar(r.avatar || '', r.name));
       var val = document.createElement('span');
       val.className = 'result-value';
       val.textContent = r.label || '';
@@ -2923,6 +3212,21 @@
       if(onlineCount < 2){ toast('跑得快至少需要 2 名玩家'); return; }
     }
     if(NET.room.round && NET.room.round.status === 'collecting'){ toast('本局还没结束'); return; }
+    if(NET.room.round && NET.room.round.status === 'reveal'){
+      var rt = NET.room.round.game;
+      if((rt === 'poker' || rt === 'dice') && NET.room.you && NET.room.you.isHost){
+        if(roundAllRevealed(NET.room.round)){
+          sendWS({ type:'start_round' });
+        }else{
+          showConfirm('开始下一局', '还有玩家未亮牌，确定进入下一局吗？', function(){
+            sendWS({ type:'start_round' });
+          });
+        }
+      }else{
+        toast('等待大家亮牌，或由房主开下一局');
+      }
+      return;
+    }
     if(NET.room.round && !roundAllRevealed(NET.room.round)){ toast('还有玩家未亮牌，等大家亮完再开下一局'); return; }
     if(NET.room.round && NET.room.round.status === 'done'){
       showRankingModal(NET.room.round, function(){ sendWS({ type:'start_round' }); });
@@ -2994,6 +3298,7 @@
       var nm = document.createElement('span');
       nm.className = 'result-name';
       nm.textContent = h.name;
+      row.appendChild(makeRowAvatar(h.avatar || '', h.name));
       var val = document.createElement('span');
       val.className = 'result-value';
       if(round.game === 'dice'){
@@ -3258,6 +3563,64 @@
       });
     });
 
+    var homeProfile = document.getElementById('homeProfile');
+    if(homeProfile) homeProfile.addEventListener('click', openProfileModal);
+    var profileCloseBtn = document.getElementById('profileCloseBtn');
+    if(profileCloseBtn) profileCloseBtn.addEventListener('click', function(){
+      document.getElementById('profileModal').classList.remove('show');
+    });
+    var profileSaveBtn = document.getElementById('profileSaveBtn');
+    if(profileSaveBtn) profileSaveBtn.addEventListener('click', saveProfile);
+    var profileModal = document.getElementById('profileModal');
+    if(profileModal) profileModal.addEventListener('click', function(e){
+      if(e.target === profileModal) profileModal.classList.remove('show');
+    });
+    var settingsStats = document.getElementById('settingsStats');
+    if(settingsStats) settingsStats.addEventListener('click', function(){
+      closeSettings(); openStatsModal();
+    });
+    var statsCloseBtn = document.getElementById('statsCloseBtn');
+    if(statsCloseBtn) statsCloseBtn.addEventListener('click', function(){
+      document.getElementById('statsModal').classList.remove('show');
+    });
+    var statsAvatarBtn = document.getElementById('statsAvatarBtn');
+    if(statsAvatarBtn) statsAvatarBtn.addEventListener('click', openAvatarModal);
+    var avatarCloseBtn = document.getElementById('avatarCloseBtn');
+    if(avatarCloseBtn) avatarCloseBtn.addEventListener('click', function(){
+      document.getElementById('avatarModal').classList.remove('show');
+    });
+    ['statsModal','avatarModal'].forEach(function(id){
+      var el = document.getElementById(id);
+      if(el) el.addEventListener('click', function(e){
+        if(e.target === el) el.classList.remove('show');
+      });
+    });
+    var settingsAvatar = document.getElementById('settingsAvatar');
+    if(settingsAvatar) settingsAvatar.addEventListener('click', function(){
+      closeSettings(); openAvatarModal();
+    });
+
+    var onboardingSaveBtn = document.getElementById('onboardingSaveBtn');
+    if(onboardingSaveBtn) onboardingSaveBtn.addEventListener('click', saveOnboardingNick);
+    var onboardingNickInput = document.getElementById('onboardingNickInput');
+    if(onboardingNickInput) onboardingNickInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); saveOnboardingNick(); }
+    });
+    var settingsNickname = document.getElementById('settingsNickname');
+    if(settingsNickname) settingsNickname.addEventListener('click', function(){
+      closeSettings(); openNickModal();
+    });
+    var nickModalCloseBtn = document.getElementById('nickModalCloseBtn');
+    if(nickModalCloseBtn) nickModalCloseBtn.addEventListener('click', function(){
+      document.getElementById('nickModal').classList.remove('show');
+    });
+    var nickModalSaveBtn = document.getElementById('nickModalSaveBtn');
+    if(nickModalSaveBtn) nickModalSaveBtn.addEventListener('click', saveModalNick);
+    var nickModal = document.getElementById('nickModal');
+    if(nickModal) nickModal.addEventListener('click', function(e){
+      if(e.target === nickModal) nickModal.classList.remove('show');
+    });
+
     var checkUpdateBtn = document.getElementById('checkUpdateBtn');
     if(checkUpdateBtn) checkUpdateBtn.addEventListener('click', function(){ checkUpdate(true); });
     var closeUpdateBtn = document.getElementById('closeUpdateBtn');
@@ -3271,7 +3634,8 @@
     var doUpdateBtn = document.getElementById('doUpdateBtn');
     if(doUpdateBtn) doUpdateBtn.addEventListener('click', doUpdate);
 
-    document.getElementById('resetBtn').addEventListener('click', function(){
+    var resetBtn = document.getElementById('resetBtn');
+    if(resetBtn) resetBtn.addEventListener('click', function(){
       showConfirm('重置记录', '确定要清空所有次数记录吗？', function(){
         counts = defaults();
         saveCounts();
@@ -3449,9 +3813,18 @@
     renderPokerBacks(5);
     renderDicePlaceholder(3);
     NET.deviceId = getDeviceId();
+    var nick = getNickname();
+    var nickTitle = document.getElementById('settingsNicknameTitle');
+    if(nickTitle) nickTitle.textContent = nick ? ('昵称：' + nick) : '修改昵称';
+    renderHomeProfile();
     var savedRoom = '';
     try{ savedRoom = localStorage.getItem('ds_room') || ''; }catch(e){}
-    if(/^\d{6}$/.test(savedRoom)) restoreRoom();
+    if(!nick){
+      showPage('nickname');
+    }else{
+      showPage('home');
+      if(/^\d{6}$/.test(savedRoom)) restoreRoom();
+    }
     var isNative = !!(window.Capacitor || window.androidBridge ||
       (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge));
     IS_NATIVE = isNative;
