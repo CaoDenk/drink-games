@@ -1181,7 +1181,6 @@ export class RoomManager {
     if (!round.tableHistory) round.tableHistory = [[], [], []];
     if (!round.tableHistory[idx]) round.tableHistory[idx] = [];
     round.tableHistory[idx].push(chosen);
-    if (round.tableHistory[idx].length > 2) round.tableHistory[idx].shift();
     round.table[idx] = drawn;
     const player = room.players.get(userId);
     round.picks.push({
