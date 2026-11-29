@@ -1133,6 +1133,20 @@ export class RoomManager {
     return this.publicRound(round, userId);
   }
 
+  beautyPattern(chosen, drawn) {
+    const cv = rankValue(chosen.rank);
+    const dv = rankValue(drawn.rank);
+    const diff = Math.abs(cv - dv);
+    const straight = diff === 1 || diff === 2;
+    const sameSuit = chosen.suit === drawn.suit;
+
+    if (chosen.rank === drawn.rank) return '炸弹';
+    if (straight && sameSuit) return '同花顺';
+    if (straight) return '顺子';
+    if (sameSuit) return '同花';
+    return null;
+  }
+
   pick(code, userId, index) {
     const room = this.getForUser(code, userId);
     const round = room.round;
@@ -1149,16 +1163,7 @@ export class RoomManager {
     if (!round.deck || round.deck.length === 0) throw httpError(409, '牌堆已空，请开下一局');
     const chosen = round.table[idx];
     const drawn = round.deck.pop();
-    const cv = rankValue(chosen.rank);
-    const dv = rankValue(drawn.rank);
-    const sameSuit = chosen.suit === drawn.suit;
-    const sameRank = chosen.rank === drawn.rank;
-    const adjacent = Math.abs(cv - dv) === 1 || (cv === 14 && dv === 2) || (cv === 2 && dv === 14);
-    let pattern = null;
-    if (sameRank) pattern = '炸弹';
-    else if (sameSuit && adjacent) pattern = '同花顺';
-    else if (adjacent) pattern = '顺子';
-    else if (sameSuit) pattern = '同花';
+    const pattern = this.beautyPattern(chosen, drawn);
 
     if (!round.tableHistory) round.tableHistory = [[], [], []];
     if (!round.tableHistory[idx]) round.tableHistory[idx] = [];
@@ -1168,6 +1173,7 @@ export class RoomManager {
     const player = room.players.get(userId);
     round.picks.push({
       userId,
+      index:idx,
       name: player ? player.name : '玩家',
       avatar: player ? (player.avatar || '') : '',
       chosen,
