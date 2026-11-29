@@ -862,7 +862,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 42;
+  var APP_VERSION_CODE = 43;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1846,6 +1846,13 @@
       if(m.room){
         NET.room = m.room;
         renderRoom();
+        if(!m.room.round){
+          var active = document.querySelector('.page.active');
+          if(active && (active.id === 'page-poker-game' || active.id === 'page-dice-game')){
+            document.body.classList.remove('pdk-mode');
+            showPage('room');
+          }
+        }
         if(m.room.round){
           if(m.room.round.no !== NET.lastRoundNo){
             NET.lastRoundNo = m.room.round.no;
@@ -2578,8 +2585,10 @@
   function openGameSwitch(){
     if(!NET.room){ toast('先进入房间'); return; }
     if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以切换游戏'); return; }
-    if(NET.room.round && NET.room.round.status === 'collecting'){
-      toast('本局进行中，结束后再切换');
+    if(NET.room.round && NET.room.round.status !== 'done'){
+      showConfirm('切换游戏', '切换游戏会放弃当前这局，确定继续吗？', function(){
+        openGameSwitch();
+      });
       return;
     }
     var modal = document.getElementById('gameModal');

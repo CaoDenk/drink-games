@@ -770,8 +770,9 @@ export class RoomManager {
   setGame(code, userId, game) {
     const room = this.getForUser(code, userId);
     if (room.hostId !== userId) throw httpError(403, '只有房主可以修改玩法');
-    if (room.round && room.round.status === 'collecting') {
-      throw httpError(409, '本局还在进行中，结束后再改玩法');
+    if (room.round && room.round.status !== 'done') {
+      if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
+      room.round = null;
     }
     room.game = game;
     this.broadcastState(room);
