@@ -955,7 +955,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 48;
+  var APP_VERSION_CODE = 49;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -2310,8 +2310,13 @@
       if(playBtn) playBtn.style.display = 'none';
       if(document.getElementById('pdkTools')) document.getElementById('pdkTools').style.display = 'none';
       if(revealBtn) revealBtn.style.display = 'none';
-      btn.disabled = !isHost;
-      btn.textContent = isHost ? '结 束 本 局' : '等 待 房 主';
+      if(round && round.status === 'done'){
+        btn.disabled = !isHost;
+        btn.textContent = isHost ? '开 始 新 的 一 局' : '等 待 房 主';
+      }else{
+        btn.disabled = !isHost;
+        btn.textContent = isHost ? '结 束 本 局' : '等 待 房 主';
+      }
       return;
     }
     if(isPdk){
@@ -2609,7 +2614,7 @@
           (lastPick.pattern ? ' · <b>' + lastPick.pattern + '，被缠住</b>' : ' · 没连上，换人');
       }else{
         bt.style.display = 'block';
-        bt.textContent = '点一张台面上的牌开始';
+        bt.textContent = round.status === 'done' ? '一副牌已用完，房主请开始新的一局' : '点一张台面上的牌开始';
       }
       document.getElementById('pokerCount').textContent = '第 ' + round.no + ' 局';
       updateRoomGameButton('meinvchanshen', round, null);
@@ -2794,7 +2799,7 @@
       wrap.innerHTML = '';
       var t = document.createElement('div');
       t.className = 'results-title';
-      t.textContent = '第 ' + round.no + ' 局 · 美女缠身';
+      t.textContent = '第 ' + round.no + ' 局 · 美女缠身' + (round.status === 'done' ? ' · 牌已用完' : '');
       wrap.appendChild(t);
       (round.picks || []).slice().reverse().forEach(function(p){
         var row = document.createElement('div');

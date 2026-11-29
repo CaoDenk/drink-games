@@ -1166,7 +1166,14 @@ export class RoomManager {
     if (!Number.isInteger(idx) || idx < 0 || idx >= round.table.length) {
       throw httpError(400, '请选择台面上的牌');
     }
-    if (!round.deck || round.deck.length === 0) throw httpError(409, '牌堆已空，请开下一局');
+    if (!round.deck || round.deck.length === 0) {
+      if (round.status !== 'done') {
+        round.status = 'done';
+        this.finishRound(room);
+        this.broadcastRound(room);
+      }
+      throw httpError(409, '一副牌已用完，请房主开始新的一局');
+    }
     const chosen = round.table[idx];
     const drawn = round.deck.pop();
     const pattern = this.beautyPattern(chosen, drawn);
