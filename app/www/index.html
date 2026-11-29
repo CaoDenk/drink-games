@@ -862,7 +862,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 41;
+  var APP_VERSION_CODE = 42;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -2436,7 +2436,14 @@
 
     var handMapForSort = {};
     (round.hands || []).forEach(function(h){ handMapForSort[h.userId] = h; });
+    var serverRank = {};
+    (round.ranking || []).forEach(function(r){ serverRank[r.userId] = r.rank; });
     parts.sort(function(a, b){
+      var ra = serverRank[a.id];
+      var rb = serverRank[b.id];
+      if(ra != null && rb != null) return ra - rb;
+      if(ra != null) return -1;
+      if(rb != null) return 1;
       var ha = handMapForSort[a.id];
       var hb = handMapForSort[b.id];
       var sa = (ha && ha.result && ha.handScore != null) ? ha.handScore : -Infinity;
@@ -2663,6 +2670,11 @@
       var rankMap = {};
       (round.ranking || []).forEach(function(r){ rankMap[r.userId] = r; });
       var parts = round.participants;
+      if(round.ranking && round.ranking.length){
+        parts = round.ranking.map(function(r){
+          return { id:r.userId, name:r.name, rank:r.rank };
+        });
+      }
       if(!parts || parts.length === 0){
         parts = (round.hands || []).map(function(h){ return { id:h.userId, name:h.name }; });
       }
@@ -2957,7 +2969,17 @@
     document.getElementById('historyDetailTitle').textContent = '第 ' + round.no + ' 局 · ' + gameName(round.game);
     var body = document.getElementById('historyDetailBody');
     body.innerHTML = '';
-    (round.hands || []).forEach(function(h){
+    var rankOrder = {};
+    (round.ranking || []).forEach(function(r){ rankOrder[r.userId] = r.rank; });
+    var hands = (round.hands || []).slice().sort(function(a, b){
+      var ra = rankOrder[a.userId];
+      var rb = rankOrder[b.userId];
+      if(ra != null && rb != null) return ra - rb;
+      if(ra != null) return -1;
+      if(rb != null) return 1;
+      return 0;
+    });
+    hands.forEach(function(h){
       var row = document.createElement('div');
       row.className = 'result-row';
       var nm = document.createElement('span');
