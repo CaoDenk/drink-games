@@ -19,15 +19,15 @@ export function httpError(statusCode, message) {
 }
 
 const CARD_GAMES = new Set([
-  'poker', 'niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'sangong', 'suoha', 'paodekuai'
+  'poker', 'niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'suoha', 'paodekuai', 'meinvchanshen'
 ]);
-const JUDGED_GAMES = new Set(['niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'sangong', 'suoha', 'paodekuai']);
+const JUDGED_GAMES = new Set(['niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'suoha', 'paodekuai']);
 const FIXED_GAME_COUNTS = {
-  niuniu: 5, tenhalf: 1, blackjack: 2, zhajinhua: 3, sangong: 3, suoha: 5
+  niuniu: 5, tenhalf: 1, blackjack: 2, zhajinhua: 3, suoha: 5
 };
 const GAME_DECKS = {
   poker: 4, niuniu: 1, tenhalf: 4, blackjack: 4,
-  zhajinhua: 1, sangong: 1, suoha: 1, paodekuai: 1
+  zhajinhua: 1, suoha: 1, paodekuai: 1, meinvchanshen: 1
 };
 
 export function normalizeGame(input) {
@@ -42,6 +42,7 @@ export function normalizeGame(input) {
     return { type, count };
   }
   if (type === 'paodekuai') return { type, count: 17 };
+  if (type === 'meinvchanshen') return { type, count: 3 };
   if (Object.prototype.hasOwnProperty.call(FIXED_GAME_COUNTS, type)) {
     return { type, count: FIXED_GAME_COUNTS[type] };
   }
@@ -206,18 +207,6 @@ function evaluateZhaJinHua(cards) {
   return { rank: 1, label: '单张', score: 100000 + sorted[0] * 100 + sorted[1] * 10 + sorted[2], highlight:[0,1,2] };
 }
 
-function evaluateSangong(cards) {
-  const allFace = cards.every((c) => c.rank === 'J' || c.rank === 'Q' || c.rank === 'K');
-  if (allFace) return { rank: 10, label: '三公', score: 100, highlight:[0,1,2] };
-  let sum = 0;
-  for (const c of cards) {
-    if (c.rank === 'A') sum += 1;
-    else if (c.rank === '10' || c.rank === 'J' || c.rank === 'Q' || c.rank === 'K') sum += 0;
-    else sum += Number(c.rank);
-  }
-  const gong = sum % 10;
-  return { rank: gong, label: gong + '公', score: gong, highlight:[0,1,2] };
-}
 
 function evaluateSuoha(cards) {
   const vals = cards.map((c) => rankValue(c.rank));
@@ -359,14 +348,6 @@ function evaluateHand(hand, game, initial) {
     hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
     hand.standing = true;
     hand.bust = false;
-  } else if (game === 'sangong') {
-    const e = evaluateSangong(hand.result);
-    hand.handRank = e.rank;
-    hand.handLabel = e.label;
-    hand.handScore = e.score;
-    hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
-    hand.standing = true;
-    hand.bust = false;
   } else if (game === 'suoha') {
     const e = evaluateSuoha(hand.result);
     hand.handRank = e.rank;
@@ -424,7 +405,7 @@ function computeOutcome(round) {
     if (round.game === 'niuniu') return (h.niuRank || 0) * 1000 + (h.total || 0);
     if (round.game === 'tenhalf') return h.bust ? -1e9 : h.total;
     if (round.game === 'blackjack') return h.bust ? -1e9 : (h.natural ? 1000 : h.total);
-    if (['zhajinhua', 'sangong', 'suoha'].includes(round.game)) return h.handScore || h.handRank || 0;
+    if (['zhajinhua', 'suoha'].includes(round.game)) return h.handScore || h.handRank || 0;
     if (round.game === 'poker') {
       return h.result.reduce((a, c) => a + rankValue(c.rank), 0);
     }
@@ -833,7 +814,10 @@ export class RoomManager {
     const room = this.getForUser(code, userId);
     if (room.hostId !== userId) throw httpError(403, '只有房主可以开始游戏');
     if (room.round && room.round.status !== 'done') {
-      if (room.round.status === 'reveal' && (room.round.game === 'poker' || room.round.game === 'dice')) {
+      if (room.round.status === 'collecting' && room.round.game === 'meinvchanshen') {
+        if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
+        room.round = null;
+      } else if (room.round.status === 'reveal' && (room.round.game === 'poker' || room.round.game === 'dice')) {
         if (room.round.reconnectTimer) clearTimeout(room.round.reconnectTimer);
         room.round.status = 'done';
         this.finishRound(room);
@@ -887,7 +871,13 @@ export class RoomManager {
     }
     room.round.turnIndex = firstTurn;
 
-    if (['niuniu','zhajinhua','sangong','suoha'].includes(type)) {
+    if (type === 'meinvchanshen') {
+      room.round.table = room.round.deck.splice(0, 3);
+      room.round.tableHistory = [[], [], []];
+      room.round.picks = [];
+    }
+
+    if (['niuniu','zhajinhua','suoha'].includes(type)) {
       const ids = room.round.order;
       ids.forEach((id) => {
         const hand = {
@@ -984,7 +974,7 @@ export class RoomManager {
       throw httpError(409, '本局已结束，等待房主开始下一局');
     }
     if (round.game === 'paodekuai') throw httpError(400, '跑得快无需发牌，开局已发好，请出牌');
-    if (['niuniu','zhajinhua','sangong','suoha'].includes(round.game)) {
+    if (['niuniu','zhajinhua','suoha'].includes(round.game)) {
       throw httpError(409, '开局已发牌，请直接亮牌');
     }
     if (round.game === 'tenhalf' || round.game === 'blackjack') {
@@ -1143,6 +1133,53 @@ export class RoomManager {
     return this.publicRound(round, userId);
   }
 
+  pick(code, userId, index) {
+    const room = this.getForUser(code, userId);
+    const round = room.round;
+    if (!round || round.status !== 'collecting') throw httpError(409, '本局已结束');
+    if (round.game !== 'meinvchanshen') throw httpError(400, '当前玩法不支持选牌');
+    if (round.waitingFor) throw httpError(409, '等待玩家重连');
+    if (round.order && round.order.length && round.order[round.turnIndex] !== userId) {
+      throw httpError(409, '还没轮到你');
+    }
+    const idx = Number(index);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= round.table.length) {
+      throw httpError(400, '请选择台面上的牌');
+    }
+    if (!round.deck || round.deck.length === 0) throw httpError(409, '牌堆已空，请开下一局');
+    const chosen = round.table[idx];
+    const drawn = round.deck.pop();
+    const cv = rankValue(chosen.rank);
+    const dv = rankValue(drawn.rank);
+    const sameSuit = chosen.suit === drawn.suit;
+    const sameRank = chosen.rank === drawn.rank;
+    const adjacent = Math.abs(cv - dv) === 1 || (cv === 14 && dv === 2) || (cv === 2 && dv === 14);
+    let pattern = null;
+    if (sameRank) pattern = '炸弹';
+    else if (sameSuit && adjacent) pattern = '同花顺';
+    else if (adjacent) pattern = '顺子';
+    else if (sameSuit) pattern = '同花';
+
+    if (!round.tableHistory) round.tableHistory = [[], [], []];
+    if (!round.tableHistory[idx]) round.tableHistory[idx] = [];
+    round.tableHistory[idx].push(chosen);
+    if (round.tableHistory[idx].length > 2) round.tableHistory[idx].shift();
+    round.table[idx] = drawn;
+    const player = room.players.get(userId);
+    round.picks.push({
+      userId,
+      name: player ? player.name : '玩家',
+      avatar: player ? (player.avatar || '') : '',
+      chosen,
+      drawn,
+      pattern,
+      caught: !!pattern
+    });
+    if (!pattern) this.advanceTurn(room);
+    this.broadcastRound(room);
+    return this.publicRound(round, userId);
+  }
+
   finishCustomIfReady(room) {
     const round = room.round;
     if (!round || round.status !== 'reveal' || round.persisted) return;
@@ -1183,6 +1220,7 @@ export class RoomManager {
     const round = room.round;
     if (!round || (round.status !== 'collecting' && round.status !== 'reveal')) return;
     if (round.waitingFor) return;
+    if (round.game === 'meinvchanshen') return;
     if (round.game === 'paodekuai') {
       const finished = Object.values(round.hands).some((h) => h.result.length === 0);
       if (finished && round.status !== 'done') {
@@ -1328,6 +1366,9 @@ export class RoomManager {
       waitUntil: round.waitUntil || null,
       trick: round.trick || null,
       passed: round.passed || {},
+      table: round.table || [],
+      tableHistory: round.tableHistory || [],
+      picks: round.picks || [],
       participants,
       hands
     };
