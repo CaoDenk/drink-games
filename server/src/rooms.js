@@ -91,13 +91,15 @@ function evaluateNiu(cards) {
   const maxCount = Math.max(...Object.values(rankCounts));
   const allSmall = values.every((v) => v <= 5);
 
-  if (allSmall && sum <= 10) return { rank: 100, label: '五小牛', special: '五小牛', sum };
-  if (maxCount >= 4) return { rank: 90, label: '炸弹', special: '炸弹', sum };
+  const allIdx = [0,1,2,3,4];
+  if (allSmall && sum <= 10) return { rank: 100, label: '五小牛', special: '五小牛', sum, highlight:allIdx };
+  if (maxCount >= 4) return { rank: 90, label: '炸弹', special: '炸弹', sum, highlight:allIdx };
   if (cards.every((c) => c.rank === 'J' || c.rank === 'Q' || c.rank === 'K')) {
-    return { rank: 80, label: '五花牛', special: '五花牛', sum };
+    return { rank: 80, label: '五花牛', special: '五花牛', sum, highlight:allIdx };
   }
 
   let niu = 0;
+  let hi = -1, hj = -1, hk = -1;
   outer:
   for (let i = 0; i < 5; i++) {
     for (let j = i + 1; j < 5; j++) {
@@ -109,13 +111,14 @@ function evaluateNiu(cards) {
           }
           const mod = rest % 10;
           niu = mod === 0 ? 10 : mod;
+          hi = i; hj = j; hk = k;
           break outer;
         }
       }
     }
   }
-  if (niu > 0) return { rank: niu, label: niu === 10 ? '牛牛' : '牛' + niu, special: null, sum };
-  return { rank: 0, label: '没牛', special: null, sum };
+  if (niu > 0) return { rank: niu, label: niu === 10 ? '牛牛' : '牛' + niu, special: null, sum, highlight:[hi,hj,hk] };
+  return { rank: 0, label: '没牛', special: null, sum, highlight:[] };
 }
 
 function evaluateTenHalf(cards) {
@@ -193,19 +196,19 @@ function evaluateZhaJinHua(cards) {
   const pairRank = Number(Object.keys(counts).find((v) => counts[v] === 2));
   const kicker = Number(Object.keys(counts).find((v) => counts[v] === 1));
 
-  if (trip) return { rank: 6, label: '豹子', score: 600000 + trip * 100 };
+  if (trip) return { rank: 6, label: '豹子', score: 600000 + trip * 100, highlight: vals.map((v,i)=>v===trip?i:-1).filter(i=>i>=0) };
   if (flush && sh) {
-    return { rank: 5, label: '同花顺', score: 500000 + sh * 100 + (sh - 1) * 10 + (sh - 2) };
+    return { rank: 5, label: '同花顺', score: 500000 + sh * 100 + (sh - 1) * 10 + (sh - 2), highlight:[0,1,2] };
   }
-  if (flush) return { rank: 4, label: '金花', score: 400000 + sorted[0] * 100 + sorted[1] * 10 + sorted[2] };
-  if (sh) return { rank: 3, label: '顺子', score: 300000 + sh * 100 + (sh - 1) * 10 + (sh - 2) };
-  if (pairRank) return { rank: 2, label: '对子', score: 200000 + pairRank * 100 + kicker };
-  return { rank: 1, label: '单张', score: 100000 + sorted[0] * 100 + sorted[1] * 10 + sorted[2] };
+  if (flush) return { rank: 4, label: '金花', score: 400000 + sorted[0] * 100 + sorted[1] * 10 + sorted[2], highlight:[0,1,2] };
+  if (sh) return { rank: 3, label: '顺子', score: 300000 + sh * 100 + (sh - 1) * 10 + (sh - 2), highlight:[0,1,2] };
+  if (pairRank) return { rank: 2, label: '对子', score: 200000 + pairRank * 100 + kicker, highlight: vals.map((v,i)=>v===pairRank?i:-1).filter(i=>i>=0) };
+  return { rank: 1, label: '单张', score: 100000 + sorted[0] * 100 + sorted[1] * 10 + sorted[2], highlight:[0,1,2] };
 }
 
 function evaluateSangong(cards) {
   const allFace = cards.every((c) => c.rank === 'J' || c.rank === 'Q' || c.rank === 'K');
-  if (allFace) return { rank: 10, label: '三公', score: 100 };
+  if (allFace) return { rank: 10, label: '三公', score: 100, highlight:[0,1,2] };
   let sum = 0;
   for (const c of cards) {
     if (c.rank === 'A') sum += 1;
@@ -213,7 +216,7 @@ function evaluateSangong(cards) {
     else sum += Number(c.rank);
   }
   const gong = sum % 10;
-  return { rank: gong, label: gong + '公', score: gong };
+  return { rank: gong, label: gong + '公', score: gong, highlight:[0,1,2] };
 }
 
 function evaluateSuoha(cards) {
@@ -257,7 +260,13 @@ function evaluateSuoha(cards) {
   while (kickers.length < 5) kickers.push(0);
   const score = cat * 759375 + kickers[0] * 50625 + kickers[1] * 3375 +
     kickers[2] * 225 + kickers[3] * 15 + kickers[4];
-  return { rank: cat, label, score };
+  let highlight = [0,1,2,3,4];
+  if (cat === 8 || cat === 4 || cat === 2) {
+    highlight = vals.map((v,i)=>v===groups[0].v?i:-1).filter(i=>i>=0);
+  } else if (cat === 3) {
+    highlight = vals.map((v,i)=>(v===groups[0].v || v===groups[1].v)?i:-1).filter(i=>i>=0);
+  }
+  return { rank: cat, label, score, highlight };
 }
 
 function pdkRank(rank) {
@@ -325,6 +334,7 @@ function evaluateHand(hand, game, initial) {
     hand.niuLabel = e.label;
     hand.niuSpecial = e.special;
     hand.handScore = e.rank * 1000 + e.sum;
+    hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
     hand.total = e.sum;
     hand.bust = false;
     hand.standing = true;
@@ -346,6 +356,7 @@ function evaluateHand(hand, game, initial) {
     hand.handRank = e.rank;
     hand.handLabel = e.label;
     hand.handScore = e.score;
+    hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
     hand.standing = true;
     hand.bust = false;
   } else if (game === 'sangong') {
@@ -353,6 +364,7 @@ function evaluateHand(hand, game, initial) {
     hand.handRank = e.rank;
     hand.handLabel = e.label;
     hand.handScore = e.score;
+    hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
     hand.standing = true;
     hand.bust = false;
   } else if (game === 'suoha') {
@@ -360,6 +372,7 @@ function evaluateHand(hand, game, initial) {
     hand.handRank = e.rank;
     hand.handLabel = e.label;
     hand.handScore = e.score;
+    hand.highlight = (e.highlight || []).map((i) => hand.result[i]);
     hand.standing = true;
     hand.bust = false;
   } else if (game === 'paodekuai') {
@@ -826,6 +839,15 @@ export class RoomManager {
       }
     }
     const { type, count } = room.game;
+    if (type === 'paodekuai') {
+      const players = this.ringOrder(room).filter((id) => {
+        const p = room.players.get(id);
+        return p && p.online && this.isEligible(room, p);
+      });
+      if (players.length < 2) {
+        throw httpError(409, '跑得快至少需要 2 名在线玩家');
+      }
+    }
     room.roundNo += 1;
     room.status = 'playing';
     room.round = {
@@ -1087,8 +1109,9 @@ export class RoomManager {
     if (round.status !== 'collecting' && round.status !== 'reveal') {
       throw httpError(409, '本局已结算');
     }
-    if (['tenhalf','blackjack','paodekuai'].includes(round.game) && round.status === 'collecting') {
-      throw httpError(409, '等所有人停牌/出完后再亮牌');
+    if (round.game === 'paodekuai') throw httpError(409, '跑得快不需要亮牌');
+    if (['tenhalf','blackjack'].includes(round.game) && round.status === 'collecting') {
+      throw httpError(409, '等所有人停牌后再亮牌');
     }
     if (!this.isEligible(room, room.players.get(userId))) {
       throw httpError(409, '你是本局中途加入，请等下一局');
@@ -1109,14 +1132,9 @@ export class RoomManager {
     if (round.waitingFor) return;
     if (round.game === 'paodekuai') {
       const finished = Object.values(round.hands).some((h) => h.result.length === 0);
-      if (finished) {
-        const allRevealed = Object.values(round.hands).every((h) => !!h.revealed);
-        if (allRevealed) {
-          round.status = 'done';
-          this.finishRound(room);
-        } else if (round.status !== 'reveal') {
-          round.status = 'reveal';
-        }
+      if (finished && round.status !== 'done') {
+        round.status = 'done';
+        this.finishRound(room);
       }
       return;
     }
@@ -1195,7 +1213,7 @@ export class RoomManager {
     }
     room.starterId = nextStarter;
 
-    room.history.unshift(this.publicRound(round, null, true));
+    room.history.unshift(this.publicRound(round, null, round.game !== 'paodekuai'));
     if (room.history.length > 100) room.history.pop();
   }
 
@@ -1210,7 +1228,7 @@ export class RoomManager {
     const seen = new Set(participants.map((p) => p.id));
     const hands = Object.values(round.hands).map((h) => {
       const autoReveal = (round.status === 'done' || round.status === 'reveal') &&
-        (round.game === 'poker' || round.game === 'dice' || round.game === 'paodekuai');
+        (round.game === 'poker' || round.game === 'dice');
       const revealed = !!forceReveal || !!h.revealed || autoReveal;
       const canSee = revealed || h.userId === viewerId;
       return {
@@ -1228,6 +1246,7 @@ export class RoomManager {
         handRank: canSee ? (h.handRank ?? null) : null,
         handLabel: canSee ? (h.handLabel || null) : null,
         handScore: canSee ? (h.handScore ?? null) : null,
+        highlight: canSee ? (h.highlight || []) : [],
         cardCount: h.cardCount != null ? h.cardCount : (h.result ? h.result.length : 0),
         at: h.at
       };
