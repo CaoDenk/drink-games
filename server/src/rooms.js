@@ -19,7 +19,7 @@ export function httpError(statusCode, message) {
 }
 
 const CARD_GAMES = new Set([
-  'poker', 'niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'suoha', 'paodekuai', 'meinvchanshen'
+  'poker', 'niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'suoha', 'paodekuai', 'meinvchanshen', 'qw523'
 ]);
 const JUDGED_GAMES = new Set(['niuniu', 'tenhalf', 'blackjack', 'zhajinhua', 'suoha', 'paodekuai']);
 const FIXED_GAME_COUNTS = {
@@ -43,6 +43,7 @@ export function normalizeGame(input) {
   }
   if (type === 'paodekuai') return { type, count: 17 };
   if (type === 'meinvchanshen') return { type, count: 3 };
+  if (type === 'qw523') return { type, count: 5 };
   if (Object.prototype.hasOwnProperty.call(FIXED_GAME_COUNTS, type)) {
     return { type, count: FIXED_GAME_COUNTS[type] };
   }
@@ -444,6 +445,64 @@ function computeOutcome(round) {
     loserIds = entries.filter((e) => e.rank > entries[0].rank).map((e) => e.hand.userId);
   }
   return { winnerIds, loserIds, ranking };
+}
+
+function shuffledDeckWithJokers() {
+  const deck = shuffledDeck(1);
+  deck.push({ suit:'', color:'red', rank:'BIGJOKER' });
+  deck.push({ suit:'', color:'black', rank:'SMALLJOKER' });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+  }
+  return deck;
+}
+
+function qwRank(card) {
+  const r = card.rank;
+  if (r === 'BIGJOKER') return 90;
+  if (r === 'SMALLJOKER') return 80;
+  if (r === '7') return 100;
+  if (r === '5') return 70;
+  if (r === '2') return 60;
+  if (r === '3') return 50;
+  if (r === 'K') return 14;
+  if (r === 'Q') return 13;
+  if (r === 'J') return 12;
+  if (r === '10') return 11;
+  if (r === '9') return 10;
+  if (r === '8') return 9;
+  if (r === '6') return 8;
+  if (r === '4') return 7;
+  if (r === 'A') return 1;
+  return 0;
+}
+
+function qwCombo(cards) {
+  if (!cards || cards.length < 1 || cards.length > 4) return null;
+  if (!cards.every((c) => c.rank === cards[0].rank)) return null;
+  const n = cards.length;
+  const type = n === 1 ? 'single' : n === 2 ? 'pair' : n === 3 ? 'triple' : 'four';
+  return { type, rank:qwRank(cards[0]), len:n };
+}
+
+function qwBeats(combo, trick) {
+  if (!trick) return true;
+  return combo.type === trick.type && combo.rank > trick.rank;
+}
+
+function qwHasBeating(cards, trick) {
+  if (!trick) return true;
+  const counts = {};
+  cards.forEach((c) => { counts[c.rank] = (counts[c.rank] || 0) + 1; });
+  const need = { single:1, pair:2, triple:3, four:4 };
+  return Object.keys(counts).some((rank) => {
+    const c = cards.find((x) => x.rank === rank);
+    if (!c || qwRank(c) <= trick.rank) return false;
+    if (trick.type === 'single') return counts[rank] >= 1;
+    if (trick.type === 'four') return counts[rank] >= 4;
+    return counts[rank] >= (need[trick.type] || 1);
+  });
 }
 
 function rollDice(n) {
@@ -877,6 +936,30 @@ export class RoomManager {
     }
     room.round.turnIndex = firstTurn;
 
+    if (type === 'qw523') {
+      room.round.deck = shuffledDeckWithJokers();
+      const ids = room.round.order;
+      ids.forEach((id) => {
+        const cards = room.round.deck.splice(0, 5);
+        const hand = {
+          userId:id,
+          name:room.players.get(id)?.name || '玩家',
+          avatar:room.players.get(id)?.avatar || '',
+          result:cards,
+          revealed:false, standing:true, bust:false, natural:false,
+          niuRank:0, niuLabel:null, handRank:null, handLabel:null, handScore:0,
+          total:null, cardCount:cards.length, at:Date.now()
+        };
+        evaluateHand(hand, 'poker', true);
+        room.round.hands[id] = hand;
+      });
+      room.round.trick = null;
+      room.round.passed = {};
+      room.round.played = [];
+      room.round.loser = null;
+      room.round.loserTimes = 0;
+    }
+
     if (type === 'meinvchanshen') {
       room.round.table = room.round.deck.splice(0, 3);
       room.round.tableHistory = [[], [], []];
@@ -1154,6 +1237,167 @@ export class RoomManager {
     return null;
   }
 
+  qwTopUp(room) {
+    const round = room.round;
+    if (!round || !round.deck) return;
+    round.order.forEach((id) => {
+      const hand = round.hands[id];
+      if (!hand) return;
+      while (hand.result.length < 5 && round.deck.length > 0) {
+        hand.result.push(round.deck.pop());
+      }
+      hand.cardCount = hand.result.length;
+    });
+  }
+
+  qwShouldEndTrick(room) {
+    const round = room.round;
+    if (!round || !round.trick) return false;
+    const active = round.order.filter((id) => {
+      const p = room.players.get(id);
+      const h = round.hands[id];
+      return p && p.online && h && h.result.length > 0 && !round.passed[id];
+    });
+    return active.length <= 1;
+  }
+
+  qwEndTrick(room) {
+    const round = room.round;
+    const winner = round.trick && round.trick.userId;
+    let loser = round.trick && round.trick.previousUserId;
+    if (!loser && winner) {
+      const idx = round.order.indexOf(winner);
+      loser = round.order[(idx - 1 + round.order.length) % round.order.length];
+    }
+    round.loser = loser || null;
+    round.loserIds = loser ? [loser] : [];
+    round.trick = null;
+    round.passed = {};
+    this.qwTopUp(room);
+    if (loser && round.order.includes(loser)) {
+      const li = round.order.indexOf(loser);
+      const p = room.players.get(loser);
+      const h = round.hands[loser];
+      if (p && p.online && h && h.result.length > 0) round.turnIndex = li;
+      else this.qwAdvance(room);
+    } else {
+      this.qwAdvance(room);
+    }
+  }
+
+  qwAdvance(room) {
+    const round = room.round;
+    if (!round || !round.order || !round.order.length) return;
+    for (let step = 1; step <= round.order.length; step++) {
+      const i = (round.turnIndex + step) % round.order.length;
+      const id = round.order[i];
+      const p = room.players.get(id);
+      const h = round.hands[id];
+      if (p && p.online && h && h.result.length > 0 && !round.passed[id]) {
+        round.turnIndex = i;
+        return;
+      }
+    }
+  }
+
+  qwCheckTurn(code, userId) {
+    const room = this.getForUser(code, userId);
+    const round = room.round;
+    if (!round || round.status !== 'collecting') throw httpError(409, '本局已结束');
+    if (round.game !== 'qw523') throw httpError(400, '当前玩法不支持出牌');
+    if (!this.isEligible(room, room.players.get(userId))) throw httpError(409, '你是本局中途加入，请等下一局');
+    if (round.order && round.order[round.turnIndex] !== userId) throw httpError(409, '还没轮到你');
+    const hand = round.hands[userId];
+    if (!hand || hand.result.length === 0) throw httpError(409, '你没有牌了');
+    return { room, round, hand };
+  }
+
+  qwTrickCombo(trick) {
+    if (!trick) return null;
+    if (trick.combo) return trick.combo;
+    return trick.card ? qwCombo([trick.card]) : null;
+  }
+
+  qwCheckGameEnd(room) {
+    const round = room.round;
+    if (!round || round.status !== 'collecting') return;
+    const alive = round.order.filter((id) => round.hands[id] && round.hands[id].result.length > 0);
+    if (alive.length > 1) return;
+    const loser = alive[0] || null;
+    round.status = 'done';
+    round.loser = loser;
+    round.loserIds = loser ? [loser] : [];
+    round.loserTimes = loser ? round.hands[loser].result.length : 0;
+    round.trick = null;
+    round.passed = {};
+    this.finishRound(room);
+  }
+
+  qwPlay(code, userId, indices) {
+    const { room, round, hand } = this.qwCheckTurn(code, userId);
+    const arr = Array.isArray(indices) ? indices : [indices];
+    if (arr.length === 0) throw httpError(400, '请选择要出的牌');
+    const unique = new Set();
+    const cards = [];
+    const idxs = [];
+    for (const raw of arr) {
+      const idx = Number(raw);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= hand.result.length || unique.has(idx)) {
+        throw httpError(400, '选择的牌无效');
+      }
+      unique.add(idx);
+      idxs.push(idx);
+      cards.push(hand.result[idx]);
+    }
+    const combo = qwCombo(cards);
+    if (!combo) throw httpError(400, '只能出单张、对子、三张或四张同点牌');
+    const trick = round.trick;
+    const trickCombo = this.qwTrickCombo(trick);
+    if (trickCombo && !qwBeats(combo, trickCombo)) {
+      throw httpError(400, '压不住上家，有牌必须管，没牌点不出');
+    }
+
+    idxs.sort((a, b) => b - a).forEach((idx) => hand.result.splice(idx, 1));
+    hand.cardCount = hand.result.length;
+    const player = room.players.get(userId);
+    round.played.push({
+      userId,
+      name: player ? player.name : '玩家',
+      avatar: player ? (player.avatar || '') : '',
+      cards,
+      card:cards[0],
+      combo,
+      beats: trick ? trick.userId : null
+    });
+    round.trick = {
+      userId,
+      card:cards[0],
+      cards,
+      combo,
+      previousUserId: trick ? trick.userId : null
+    };
+    this.qwAdvance(room);
+    if (this.qwShouldEndTrick(room)) this.qwEndTrick(room);
+    this.qwCheckGameEnd(room);
+    this.broadcastRound(room);
+    return this.publicRound(round, userId);
+  }
+
+  qwPass(code, userId) {
+    const { room, round } = this.qwCheckTurn(code, userId);
+    if (!round.trick) throw httpError(409, '你是当前先手，必须出牌');
+    const combo = this.qwTrickCombo(round.trick);
+    if (qwHasBeating(round.hands[userId].result, combo)) {
+      throw httpError(409, '有牌必须管，不能不出');
+    }
+    round.passed[userId] = true;
+    this.qwAdvance(room);
+    if (this.qwShouldEndTrick(room)) this.qwEndTrick(room);
+    this.qwCheckGameEnd(room);
+    this.broadcastRound(room);
+    return this.publicRound(round, userId);
+  }
+
   revealTable(code, userId) {
     const room = this.getForUser(code, userId);
     const round = room.round;
@@ -1253,7 +1497,7 @@ export class RoomManager {
     const round = room.round;
     if (!round || (round.status !== 'collecting' && round.status !== 'reveal')) return;
     if (round.waitingFor) return;
-    if (round.game === 'meinvchanshen') return;
+    if (round.game === 'meinvchanshen' || round.game === 'qw523') return;
     if (round.game === 'paodekuai') {
       const finished = Object.values(round.hands).some((h) => h.result.length === 0);
       if (finished && round.status !== 'done') {
@@ -1401,6 +1645,15 @@ export class RoomManager {
       passed: round.passed || {},
       table: round.table || [],
       tableHistory: round.tableHistory || [],
+      trick: round.trick || null,
+      passed: round.passed || {},
+      played: round.played || [],
+      loser: round.loser || null,
+      loserName: round.loser
+        ? (Object.values(round.hands).find((h) => h.userId === round.loser)?.name || '')
+        : '',
+      loserTimes: round.loserTimes || 0,
+
       tableRevealed: !!round.tableRevealed,
       picks: round.picks || [],
       participants,
