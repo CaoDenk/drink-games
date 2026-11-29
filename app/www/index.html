@@ -837,8 +837,7 @@
     <div class="modal-head"><h3>设置</h3><button class="modal-close" id="settingsCloseBtn">×</button></div>
     <div class="modal-body">
       <div class="option-card settings-row" id="settingsStats"><div class="option-icon">📊</div><div><div class="option-title">我的战绩</div><div class="option-desc">累计局数与各玩法统计</div></div><div class="option-arrow">›</div></div>
-      <div class="option-card settings-row" id="settingsAvatar"><div class="option-icon" id="settingsAvatarIcon">🍻</div><div><div class="option-title">更换头像</div><div class="option-desc">选一个你喜欢的头像</div></div><div class="option-arrow">›</div></div>
-      <div class="option-card settings-row" id="settingsNickname"><div class="option-icon">👤</div><div><div class="option-title" id="settingsNicknameTitle">修改昵称</div><div class="option-desc">改显示在其他玩家面前的名字</div></div><div class="option-arrow">›</div></div>
+      <div class="option-card settings-row" id="settingsNickname"><div class="option-icon">👤</div><div><div class="option-title" id="settingsNicknameTitle">编辑资料</div><div class="option-desc">修改头像和昵称</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsSwitchGame"><div class="option-icon">🎮</div><div><div class="option-title">切换游戏</div><div class="option-desc">房主可选择其他玩法，下一局生效</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsHelp"><div class="option-icon">❓</div><div><div class="option-title">玩法帮助</div><div class="option-desc">查看当前玩法规则和牌型</div></div><div class="option-arrow">›</div></div>
       <div class="option-card settings-row" id="settingsHistory"><div class="option-icon">📜</div><div><div class="option-title">历史记录</div><div class="option-desc">查看每局结果和完整牌面</div></div><div class="option-arrow">›</div></div>
@@ -956,7 +955,7 @@
 (function(){
   'use strict';
 
-  var APP_VERSION_CODE = 47;
+  var APP_VERSION_CODE = 48;
   var IS_NATIVE = false;
   var LATEST_UPDATE = null;
   var STORE_KEY = 'drink_shake_counts_v1';
@@ -1094,6 +1093,13 @@
   }
 
   // ---------- 页面切换 ----------
+  function hidePdkExtras(){
+    var trick = document.getElementById('pdkTrick');
+    var tools = document.getElementById('pdkTools');
+    if(trick){ trick.style.display = 'none'; trick.innerHTML = ''; }
+    if(tools) tools.style.display = 'none';
+  }
+
   function setFootHint(id, text){
     var el = document.getElementById(id);
     if(el) el.textContent = text;
@@ -1169,6 +1175,10 @@
     var target = document.getElementById('page-' + id);
     if(target) target.classList.add('active');
     window.scrollTo(0,0);
+    if(id === 'poker-game' || id === 'dice-game'){
+      var g = NET.room && NET.room.round && NET.room.round.game;
+      if(g !== 'paodekuai' && g !== 'meinvchanshen') hidePdkExtras();
+    }
     refreshCountsUI();
     syncGameRoomBar();
     syncTurnBanner();
@@ -1593,6 +1603,7 @@
     document.getElementById('pokerRevealBtn').style.display = 'none';
     document.getElementById('pokerStageHint').textContent = '点击下方按钮随机发牌';
     setFootHint('pokerFootHint', '每次发牌均从 52 张牌中随机抽取，不重复');
+    hidePdkExtras();
     busy = true;
     bump('poker' + currentPoker);
     document.getElementById('pokerCount').textContent = '第 ' + counts['poker'+currentPoker] + ' 局';
@@ -2106,6 +2117,11 @@
         renderRoom();
         if(!m.room.round){
           var active = document.querySelector('.page.active');
+          hidePdkExtras();
+          ['pokerResults','diceResults'].forEach(function(rid){
+            var el = document.getElementById(rid);
+            if(el){ el.classList.remove('show'); el.innerHTML = ''; }
+          });
           if(active && (active.id === 'page-poker-game' || active.id === 'page-dice-game')){
             document.body.classList.remove('pdk-mode');
             showPage('room');
@@ -2634,6 +2650,7 @@
       updateRoomGameButton('paodekuai', round, myHand);
     }else if(round.game === 'dice'){
       currentDice = round.count;
+      hidePdkExtras();
       document.getElementById('diceTitle').textContent = '骰子 · ' + round.count + '颗';
       showPage('dice-game');
       if(myHand && myHand.result){
@@ -2655,6 +2672,7 @@
         round.game === 'niuniu' ? '每人5张，自动算牛' :
         '点击下方按钮随机发牌';
       setFootHint('pokerFootHint', (GAME_META[round.game] && GAME_META[round.game].tip) || '每人各发一手牌');
+      hidePdkExtras();
       showPage('poker-game');
 
       var initial = round.game === 'tenhalf' ? 1 : (round.game === 'blackjack' ? 2 : round.count);
@@ -2993,12 +3011,12 @@
     modal.classList.add('show');
   }
 
-  function openGameSwitch(){
+  function openGameSwitch(force){
     if(!NET.room){ toast('先进入房间'); return; }
     if(!NET.room.you || !NET.room.you.isHost){ toast('只有房主可以切换游戏'); return; }
-    if(NET.room.round && NET.room.round.status !== 'done'){
+    if(!force && NET.room.round && NET.room.round.status !== 'done'){
       showConfirm('切换游戏', '切换游戏会放弃当前这局，确定继续吗？', function(){
-        openGameSwitch();
+        openGameSwitch(true);
       });
       return;
     }
@@ -3751,7 +3769,7 @@
     });
     var settingsNickname = document.getElementById('settingsNickname');
     if(settingsNickname) settingsNickname.addEventListener('click', function(){
-      closeSettings(); openNickModal();
+      closeSettings(); openProfileModal();
     });
     var nickModalCloseBtn = document.getElementById('nickModalCloseBtn');
     if(nickModalCloseBtn) nickModalCloseBtn.addEventListener('click', function(){

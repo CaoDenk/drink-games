@@ -526,7 +526,8 @@ export class RoomManager {
   }
 
   addPlayer(room, user) {
-    const waitUntilRound = room.round && room.round.status === 'collecting' ? room.round.no + 1 : 0;
+    const waitUntilRound = room.round && room.round.status === 'collecting' && room.game.type !== 'meinvchanshen'
+      ? room.round.no + 1 : 0;
     room.players.set(user.id, {
       id: user.id,
       name: user.name,
@@ -649,6 +650,11 @@ export class RoomManager {
     }
     this.ensureHostOnline(room);
     this.scheduleCleanup(room);
+    if (room.round && room.round.game === 'meinvchanshen' && room.round.order &&
+        room.round.order.indexOf(user.id) < 0) {
+      room.round.order.push(user.id);
+      this.broadcastRound(room);
+    }
     this.recomputeRound(room);
     if (!resumed) this.advanceTurn(room);
     this.broadcastState(room);
